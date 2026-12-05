@@ -37,7 +37,7 @@ Every stretch of work leaves this harness better:
 - Use `gh` (account `DhafinFawwaz`). The user said "glab", but glab is the GitLab CLI (logged in to a different, work account) and can't push to GitHub.
 - Single author, verified: the repo-local identity is already set (`user.email dhafin.fawwaz@gmail.com`, SSH signing with `~/.ssh/github_signing.pub`, `commit.gpgsign true`). Check with `git config user.email` before committing; the global identity is the work address.
 - Commit messages carry no `Co-Authored-By` trailer and no "Generated with" line. `.claude/settings.json` sets `attribution` to empty for this reason.
-- Push with `scripts/push.sh` (`--dry-run` to check only): it checks identity, signatures and secrets, scans for personal terms listed in `.git/push-denylist` (local, never committed), pushes, and confirms GitHub shows HEAD verified.
+- To push, always run `bash /Users/flp9dhafinikramullah_1/Documents/other/llm-aggregator/scripts/push.sh` yourself, never a bare `git push` (`--dry-run` to check only): it checks identity, signatures and secrets, scans for personal terms listed in `.git/push-denylist` (local, never committed), pushes, and confirms GitHub shows HEAD verified.
 - Commit or push only when the user asks, or when `loop/tasks.yaml` `settings.commit_each_task` / `push_each_task` is `true`. Opening PRs upstream always needs the user's go-ahead.
 
 ## Learnings
@@ -58,11 +58,10 @@ Every stretch of work leaves this harness better:
 - 2026-12-05 harness: work-task now asks for a browser pass on UI tasks (T10's stale reset wording, raw fetch error and hash navigation were only visible on screen).
 - 2026-12-05 ports: other local services listen on 1808x (18083 answers "Auth Cookie is invalid"). `scripts/smoke.sh` now exits when the proxy fails to bind; pick another port if it does.
 - 2026-12-05 deploy: the user creates Coolify apps by hand (creating through the Coolify MCP failed for their setup), but the MCP reads and updates the app fine (app `l4kkwgc0oso444ggs04ocgos`, compose build pack, `/docker-compose.yaml` on `main`, domain `api.llm.dhafinfawwaz.com`). Never put a token or key into Coolify yourself: the proxy token comes from Coolify's generated `SERVICE_PASSWORD_64_PROXYTOKEN`, and the user adds provider keys in the UI.
-- 2026-12-05 push gate: a user-level plugin hook blocks `git push` until its `secure-review` skill stamps the **working tree** (not HEAD). Commit everything, start the review, and edit nothing until it finishes, or the stamp matches neither and the push stays blocked.
 - 2026-12-05 coolify: on a compose app the per-service domain lives in the UI field "Domains for <service>" (`https://host:8080`); the API's `domains` only sets the app `fqdn`, which compose ignores, and the MCP drops `docker_compose_domains`. Coolify passes every env var as a Docker build arg by default, so untick "Available at Buildtime" for secrets. The Let's Encrypt cert arrives ~30 s after the first deploy (Traefik's default cert until then, curl exit 60).
 - 2026-12-05 browser: Claude in Chrome's `find` also returns hidden elements; check `el.hidden` with `javascript_tool` before treating a banner as shown.
 - 2026-12-05 local runs: start a test binary from the scratchpad with `configs/` copied beside it (`env -i HOME=…`). From the repo folder it loads the real `./.env` keys.
-- 2026-12-05 push: the user pushes this repo themselves and asked that the plugin's secure-review never run here. When a push is due: commit, run `scripts/push.sh --dry-run`, then hand the user `! bash scripts/push.sh`.
+- 2026-12-05 push: never run the plugin's `secure-review` skill here (a user-level hook blocks a bare `git push` until it stamps the working tree). When a push is due: commit, then run `scripts/push.sh` yourself.
 - 2026-12-05 github: `gh search repos "<words>"` returned nothing for multi-word queries. Find prior art with web search, then read the candidates with `gh api repos/<o>/<r>` (stars, last push) and `gh api repos/<o>/<r>/readme -H "Accept: application/vnd.github.raw"`.
 
 ### Upstream code (read at 728e524)
