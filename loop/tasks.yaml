@@ -155,6 +155,7 @@ tasks:
     verify: 'grep -E "S1 .*github.com/kaiser-data/free-llm-proxy-router/pull/" FORK.md'
     human_check: true
     candidate_2: 'Upstream /v1/* with no auth token accepts cross-site text/plain POSTs and rebound Host names (same class as T15); propose an Origin/Host check upstream.'
+    drafts: 'docs/upstream-prs.md (PR 1 observer, PR 2 Mount, PR 3 no-token cross-site fix). Waiting for the user''s go-ahead to open them.'
 
   # ---------------------------------------------------------------- discovered
   - id: T14
