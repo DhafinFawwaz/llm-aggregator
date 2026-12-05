@@ -448,6 +448,7 @@ func (s *Server) serveDirectModel(w http.ResponseWriter, r *http.Request, conf *
 		Stream:             req.Stream,
 		Signatures:         s.signatures,
 	}
+	chain.Cfg = strictConfig(r, cfg) // llm-aggregator Seam S8
 
 	found := false
 	est := estimateTokens(req.Messages)

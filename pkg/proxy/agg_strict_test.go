@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/kaiser-data/free-llm-proxy-router/pkg/catalog"
 	"github.com/kaiser-data/free-llm-proxy-router/pkg/config"
@@ -122,5 +123,69 @@ func TestModelFallback_OtherValuesChangeNothing(t *testing.T) {
 	url, _ := bigLimitedServer(t)
 	if resp := postModel(t, url, "groq/big", "any"); resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d, want 200: only \"none\" turns the fallback off", resp.StatusCode)
+	}
+}
+
+// A Provider whose stream starts after the first-token timeout (Cloudflare
+// Workers AI queues gpt-oss-120b for up to 25 s before the first byte).
+func slowStartServer(t *testing.T, delay time.Duration) (proxyURL string) {
+	t.Helper()
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(delay):
+		case <-r.Context().Done():
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, "data: {\"model\":\"slow\",\"choices\":[{\"delta\":{\"content\":\"Halo\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(upstream.Close)
+	cfg := &config.Config{
+		Providers: []config.ProviderConfig{{ID: "groq", BaseURL: upstream.URL, Enabled: true}},
+		Fallback:  config.FallbackConfig{MaxAttempts: 3, FirstTokenTimeout: delay / 4},
+	}
+	cfg.Proxy.Strategy = "adaptive"
+	cat := &catalog.Catalog{Entries: []catalog.CatalogEntry{{ProviderID: "groq", ModelID: "slow", IsFree: true}}}
+	rl, rel := ratelimit.NewGlobalTracker(), reliability.New()
+	reg := strategy.NewRegistry(rel, rl, "", "", 3, 5, strategy.LongContextOptions{})
+	s, err := NewServer(cfg, cat, reg, rl, nil, rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(s.aggHandler(http.HandlerFunc(s.handleChatCompletions)))
+	t.Cleanup(proxy.Close)
+	return proxy.URL
+}
+
+func streamModel(t *testing.T, url, fallback string) (int, string) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, url,
+		strings.NewReader(`{"model":"groq/slow","stream":true,"messages":[{"role":"user","content":"hi"}]}`))
+	req.Header.Set("Content-Type", "application/json")
+	if fallback != "" {
+		req.Header.Set(ModelFallbackHeader, fallback)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
+func TestModelFallback_NoneWaitsPastTheFirstTokenTimeout(t *testing.T) {
+	// No other model to walk on to: cutting the stream off would only turn
+	// a slow answer into a failure and a five-minute cooldown.
+	status, body := streamModel(t, slowStartServer(t, 400*time.Millisecond), "none")
+	if status != http.StatusOK || !strings.Contains(body, "Halo") {
+		t.Fatalf("status %d body %q, want the slow model's answer", status, body)
+	}
+}
+
+func TestModelFallback_DefaultKeepsTheFirstTokenTimeout(t *testing.T) {
+	status, body := streamModel(t, slowStartServer(t, 400*time.Millisecond), "")
+	if status == http.StatusOK && strings.Contains(body, "Halo") {
+		t.Fatalf("status %d body %q: the first-token timeout no longer applies without the header", status, body)
 	}
 }

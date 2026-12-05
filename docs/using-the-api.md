@@ -37,7 +37,7 @@ Streaming (`stream: true`) works; add `stream_options: {include_usage: true}` fo
 
 - `auto`: the proxy ranks free models and falls back across Providers and Keys on 429s, outages and bad keys. Start here.
 - A strategy, when the task has a shape: `coding`, `tool-calling` (requests with `tools`), `long_context` or `context-fit` (long prompts), `speed`, `reliable`, `performance`, `economical`, `balanced`, `small`, `tiny`, `volume`, `parallel`, `similar`, `adaptive` (what `auto` uses).
-- `provider/model` (for example `groq/openai/gpt-oss-20b`): tried first at that Provider. If it fails, the proxy silently answers with `auto`, so check `response.model` if the exact model matters, or send `X-Model-Fallback: none` to get a `503` with `Retry-After` instead of another model's answer (every Provider serving that model is still tried). A bare model id tries every Provider that serves it.
+- `provider/model` (for example `groq/openai/gpt-oss-20b`): tried first at that Provider. If it fails, the proxy silently answers with `auto`, so check `response.model` if the exact model matters, or send `X-Model-Fallback: none` to get a `503` with `Retry-After` instead of another model's answer (every Provider serving that model is still tried, and a slow stream is waited for past `first_token_timeout`, up to the Provider's `timeout`). A bare model id tries every Provider that serves it.
 - `GET /v1/models` lists every id the proxy accepts. The Playground in the web UI shows which models your Keys can reach.
 
 ## Keeping prompts away from a Provider
