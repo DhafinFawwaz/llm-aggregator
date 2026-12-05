@@ -1,0 +1,134 @@
+{
+  "cerebras": {
+    "name": "Cerebras",
+    "signup_url": "https://cloud.cerebras.ai/",
+    "steps": [
+      "Sign up at https://cloud.cerebras.ai (email, no credit card).",
+      "Left sidebar -> \"API Keys\" -> \"Generate API Key\"."
+    ],
+    "limits": "~5-30 RPM, 1M tokens/day"
+  },
+  "cloudflare-workers-ai": {
+    "name": "Cloudflare Workers AI",
+    "signup_url": "https://dash.cloudflare.com/profile/api-tokens",
+    "steps": [
+      "Sign up at https://dash.cloudflare.com (free plan).",
+      "Copy your Account ID from the dashboard home (right sidebar) into CLOUDFLARE_ACCOUNT_ID.",
+      "Open https://dash.cloudflare.com/profile/api-tokens -> \"Create Token\" -> template \"Workers AI\"."
+    ],
+    "limits": "10K neurons/day"
+  },
+  "cohere": {
+    "name": "Cohere (trial key)",
+    "signup_url": "https://dashboard.cohere.com/api-keys",
+    "steps": [
+      "Sign up at https://dashboard.cohere.com.",
+      "A trial key is created automatically; copy it from https://dashboard.cohere.com/api-keys."
+    ],
+    "limits": "20 RPM, 1000 calls/month"
+  },
+  "gemini": {
+    "name": "Google AI Studio (Gemini)",
+    "signup_url": "https://aistudio.google.com/app/apikey",
+    "steps": [
+      "Sign in with a Google account at https://aistudio.google.com/app/apikey.",
+      "Click \"Create API key\" (it creates a Google Cloud project for you). No billing needed.",
+      "Free-tier prompts may be used by Google to improve products."
+    ],
+    "limits": "5-30 RPM, 20-1500 RPD depending on model"
+  },
+  "groq": {
+    "name": "Groq",
+    "signup_url": "https://console.groq.com/keys",
+    "steps": [
+      "Sign up at https://console.groq.com (email, no credit card).",
+      "Open https://console.groq.com/keys and click \"Create API Key\"."
+    ],
+    "limits": "~30 RPM, 1K-14.4K RPD depending on model"
+  },
+  "huggingface": {
+    "name": "Hugging Face Inference Providers",
+    "signup_url": "https://huggingface.co/settings/tokens",
+    "steps": [
+      "Sign up at https://huggingface.co.",
+      "Open https://huggingface.co/settings/tokens -> \"Create new token\" -> type \"Fine-grained\" with \"Make calls to Inference Providers\".",
+      "Free accounts get small monthly credits, so this is a late fallback."
+    ],
+    "limits": "small monthly credit"
+  },
+  "kilo-gateway": {
+    "name": "Kilo Code gateway (free models)",
+    "signup_url": "https://app.kilo.ai/profile",
+    "steps": [
+      "Sign in at https://app.kilo.ai.",
+      "Copy the API key from https://app.kilo.ai/profile. Only \":free\" models cost nothing."
+    ],
+    "limits": "~200 req/hour"
+  },
+  "llm7": {
+    "name": "LLM7.io",
+    "signup_url": "https://token.llm7.io",
+    "steps": [
+      "Works with NO key today (undocumented anonymous tier; may disappear).",
+      "For the documented free tier (60 RPM, 250 req/h, 100K tokens/day) sign in at https://token.llm7.io and copy the token."
+    ],
+    "limits": "60 RPM, 250 req/h, 100K tokens/day with a free token"
+  },
+  "mistral": {
+    "name": "Mistral AI (Experiment plan)",
+    "signup_url": "https://console.mistral.ai/api-keys",
+    "steps": [
+      "Sign up at https://console.mistral.ai.",
+      "Choose the free \"Experiment\" plan (phone number verification, no card).",
+      "Open https://console.mistral.ai/api-keys -> \"Create new key\".",
+      "Experiment-plan requests may be used for training."
+    ],
+    "limits": "~1 RPS, 500K TPM, 1B tokens/month"
+  },
+  "nvidia-nim": {
+    "name": "NVIDIA NIM (build.nvidia.com)",
+    "signup_url": "https://build.nvidia.com/settings/api-keys",
+    "steps": [
+      "Sign up at https://build.nvidia.com (NVIDIA account, phone verification).",
+      "Open https://build.nvidia.com/settings/api-keys -> \"Generate API Key\" (starts with nvapi-)."
+    ],
+    "limits": "up to 40 RPM"
+  },
+  "ollama-cloud": {
+    "name": "Ollama Cloud",
+    "signup_url": "https://ollama.com/settings/keys",
+    "steps": [
+      "Sign up at https://ollama.com.",
+      "Open https://ollama.com/settings/keys -> \"Add API Key\"."
+    ],
+    "limits": "session/weekly limits (unpublished)"
+  },
+  "openrouter": {
+    "name": "OpenRouter",
+    "signup_url": "https://openrouter.ai/settings/keys",
+    "steps": [
+      "Sign in at https://openrouter.ai (Google/GitHub/email).",
+      "Open https://openrouter.ai/settings/keys and click \"Create Key\".",
+      "Models tagged (free) cost nothing. A one-time $10 credit top-up raises the free limit from 50 to 1000 requests/day."
+    ],
+    "limits": "20 RPM, 50 RPD on \":free\" models (1000 RPD after a one-time $10 top-up)"
+  },
+  "ovh-ai": {
+    "name": "OVHcloud AI Endpoints",
+    "signup_url": "https://www.ovhcloud.com/en/public-cloud/ai-endpoints/catalog/",
+    "steps": [
+      "Works with NO key (2 requests/minute per IP).",
+      "For higher limits create an OVHcloud account, open Public Cloud -> AI Endpoints -> API keys."
+    ],
+    "limits": "2 RPM anonymous; higher with a token"
+  },
+  "zai": {
+    "name": "Z.ai (GLM flash models)",
+    "signup_url": "https://z.ai/manage-apikey/apikey-list",
+    "steps": [
+      "Sign up at https://z.ai.",
+      "Open https://z.ai/manage-apikey/apikey-list -> \"Create a new API key\". Only \"-flash\" GLM models are free."
+    ],
+    "limits": "1 concurrent request"
+  }
+}

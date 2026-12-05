@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>llm-aggregator</title>
+<style>
+:root{--bg:#E9EDF1;--panel:#FAFBFC;--ink:#18202B;--muted:#5D6875;--line:#CDD4DC;--focus:#1F5FAD;--ok:#2F7D4F;--warn:#A86400;--bad:#B3261E;--track:#DCE2E8;
+--sans:"Avenir Next","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#151A21;--panel:#1C232C;--ink:#E3E8EE;--muted:#9AA5B1;--line:#323C48;--focus:#7FB2F0;--ok:#5DBB82;--warn:#E0A040;--bad:#F07468;--track:#2A333E}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);font-variant-numeric:tabular-nums}
+header,main{max-width:1100px;margin:0 auto;padding:0 20px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding-top:18px}
+h1{font-size:19px;font-weight:600;margin:0;letter-spacing:-.01em}
+h2{font-size:16px;font-weight:600;margin:0 0 8px}
+.tok{display:flex;gap:8px;align-items:center;margin-left:auto}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:16px auto 0;max-width:1100px;padding:0 20px;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);padding:10px 12px;font-weight:500}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+main{padding-top:20px;padding-bottom:60px}
+section[hidden]{display:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+textarea{width:100%;min-height:84px;resize:vertical}
+button{background:var(--ink);color:var(--panel);border:1px solid var(--ink);border-radius:6px;padding:7px 14px;cursor:pointer;font-weight:500}
+button.q{background:transparent;color:var(--ink);border-color:var(--line)}
+button.bad{background:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+a{color:var(--focus)}
+label{display:inline-flex;gap:6px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grow{flex:1;min-width:200px}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.msg{padding:10px 0;border-top:1px solid var(--line)}
+.msg:first-child{border-top:0}
+.msg .who{font-size:13px;color:var(--muted)}
+.msg .txt{white-space:pre-wrap;word-break:break-word}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted);margin-top:4px}
+.err{color:var(--bad)}
+#banner{background:var(--panel);border:1px solid var(--bad);border-radius:8px;padding:10px 14px;margin:14px auto 0;max-width:1060px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:13px;border-top:0}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:10px;padding:1px 8px;white-space:nowrap}
+.chip.on{border-color:var(--ok);color:var(--ok)}
+.chip.off{color:var(--muted)}
+.chip.bad{border-color:var(--bad);color:var(--bad)}
+.lbl{width:100%;min-width:120px}
+.notes{border-left:3px solid var(--line);padding-left:12px;margin-top:10px}
+.notes ol{margin:4px 0;padding-left:20px}
+.meter{display:grid;grid-template-columns:90px 1fr 230px;gap:10px;align-items:center;font-size:13px}
+.bar{height:10px;background:var(--track);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.bar.lo i{background:var(--warn)}.bar.zero i{background:var(--bad)}
+.stats{display:flex;flex-wrap:wrap;gap:18px;margin:6px 0 10px}
+.stats b{display:block;font-size:20px;font-weight:600}
+.stats span{font-size:12px;color:var(--muted)}
+.spark{display:flex;align-items:flex-end;gap:3px;height:34px}
+.spark i{width:9px;background:var(--muted);opacity:.55;border-radius:2px 2px 0 0;min-height:1px}
+.spark i.today{background:var(--ink);opacity:1}
+.mtitle{font-family:var(--mono);font-size:13px;margin:10px 0 4px}
+@media (max-width:640px){.meter{grid-template-columns:70px 1fr;}.meter .when{grid-column:2}.tok{margin-left:0;width:100%}.tok input{flex:1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>llm-aggregator</h1>
+<form class="tok" id="tokf">
+<input id="tok" type="password" autocomplete="off" placeholder="Proxy token" aria-label="Proxy token (PROXY_AUTH_TOKEN)">
+<button class="q" type="submit">Save token</button>
+</form>
+</header>
+<div id="banner" hidden></div>
+<nav role="tablist" aria-label="Sections">
+<button role="tab" data-tab="play">Playground</button>
+<button role="tab" data-tab="keys">Keys</button>
+<button role="tab" data-tab="usage">Usage</button>
+<button role="tab" data-tab="models">Models</button>
+</nav>
+<main>
+<section id="play" role="tabpanel">
+<div class="panel">
+<div id="log" aria-live="polite"><p class="muted">Send a prompt to see which free model answers, how fast, and what it cost in tokens.</p></div>
+</div>
+<form class="panel" id="pf">
+<textarea id="pp" placeholder="Ask something" aria-label="Prompt"></textarea>
+<div class="row" style="margin-top:10px">
+<label>Model <select id="pm"><option value="auto">auto</option></select></label>
+<label><input type="checkbox" id="ps" checked> Stream</label>
+<span class="grow"></span>
+<button type="button" class="q" id="pc">Clear conversation</button>
+<button type="submit" id="pgo">Send</button>
+</div>
+</form>
+</section>
+<section id="keys" role="tabpanel" hidden>
+<form class="panel" id="kf">
+<h2>Add a key</h2>
+<div class="row">
+<label>Provider <select id="kp" required></select></label>
+<input id="ks" class="grow mono" type="password" autocomplete="off" placeholder="API key" aria-label="API key" required>
+<input id="kl" placeholder="Label (optional)" aria-label="Label">
+<label class="small"><input type="checkbox" id="kv" checked> Check with provider</label>
+<button type="submit">Add key</button>
+</div>
+<div id="kmsg" class="small" aria-live="polite"></div>
+<div id="knotes" class="notes small" hidden></div>
+</form>
+<div id="klist"></div>
+</section>
+<section id="usage" role="tabpanel" hidden>
+<div class="row" style="margin-bottom:12px"><span id="uday" class="muted"></span><span class="grow"></span><button class="q" id="ur">Refresh</button></div>
+<div id="ulist"></div>
+</section>
+<section id="models" role="tabpanel" hidden>
+<div class="panel row">
+<input id="mq" class="grow" placeholder="Search models" aria-label="Search models">
+<label>Provider <select id="mp"><option value="">All</option></select></label>
+<label>Can <select id="mc"><option value="">Anything</option></select></label>
+<label class="small"><input type="checkbox" id="mu" checked> Only providers with a key</label>
+</div>
+<p id="mn" class="muted small"></p>
+<div class="panel" style="padding:4px 8px;overflow-x:auto"><table><thead><tr><th>Model</th><th>Provider</th><th>Context</th><th>Size</th><th>Can</th></tr></thead><tbody id="mt"></tbody></table></div>
+</section>
+</main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+function h(t,a,...kids){const e=document.createElement(t);for(const[k,v]of Object.entries(a||{})){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="class")e.className=v;else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
+const fill=(el,...kids)=>{el.replaceChildren();for(const c of kids.flat())if(c!=null&&c!==false)el.append(c instanceof Node?c:document.createTextNode(String(c)))};
+let token=localStorage.getItem("agg_token")||"";
+$("#tok").value=token;
+$("#tokf").onsubmit=e=>{e.preventDefault();token=$("#tok").value.trim();localStorage.setItem("agg_token",token);$("#banner").hidden=true;show(current,true)};
+function banner(msg){const b=$("#banner");fill(b,msg);b.hidden=false}
+async function api(path,opt={}){const headers={...(opt.headers||{})};if(token)headers.Authorization="Bearer "+token;let body=opt.body;if(body&&typeof body!=="string"){body=JSON.stringify(body);headers["Content-Type"]="application/json"}let r;try{r=await fetch(path,{...opt,body,headers})}catch(e){if(e.name==="AbortError")throw e;throw new Error("Can't reach the proxy. Check that it is running, then refresh.")}if(r.status===401)banner("The proxy needs its token. Enter PROXY_AUTH_TOKEN above and save it.");if(r.status===403)banner("The admin API only answers on this machine while the proxy has no token. Set PROXY_AUTH_TOKEN on the server, then enter it above.");return r}
+async function getJSON(path,opt){const r=await api(path,opt);let d=null;try{d=await r.json()}catch(_){}if(!r.ok)throw new Error((d&&d.error&&d.error.message)||("HTTP "+r.status));return d}
+const n=x=>x==null?"–":Number(x).toLocaleString();
+function rel(t){if(!t)return"";const s=Math.round((new Date(t)-Date.now())/1000),a=Math.abs(s);const v=a<90?a+" s":a<5400?Math.round(a/60)+" min":a<129600?Math.round(a/3600)+" h":Math.round(a/86400)+" d";return s>=0?"in "+v:v+" ago"}
+const fail=(el,e)=>fill(el,h("p",{class:"err"},e.message||String(e)));
+
+/* tabs */
+let current="play";const loaders={};
+function show(tab,force){current=tab;for(const b of document.querySelectorAll("nav button")){const on=b.dataset.tab===tab;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1}for(const s of document.querySelectorAll("main section"))s.hidden=s.id!==tab;if(location.hash!=="#"+tab)history.replaceState(null,"","#"+tab);if(loaders[tab]&&(force||!loaders[tab].done)){loaders[tab].done=true;loaders[tab]()}}
+for(const b of document.querySelectorAll("nav button"))b.onclick=()=>show(b.dataset.tab,true);
+$("nav").onkeydown=e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;const bs=[...document.querySelectorAll("nav button")];const i=bs.findIndex(b=>b.dataset.tab===current);const j=(i+(e.key==="ArrowRight"?1:bs.length-1))%bs.length;bs[j].focus();show(bs[j].dataset.tab,true)};
+
+/* playground */
+let convo=[],ctrl=null;
+loaders.play=async()=>{try{const d=await getJSON("/v1/models");const ids=(d.data||[]).map(m=>m.id).filter(id=>id!=="auto");fill($("#pm"),h("option",{value:"auto"},"auto"),ids.map(id=>h("option",{value:id},id)))}catch(e){}};
+$("#pc").onclick=()=>{convo=[];fill($("#log"),h("p",{class:"muted"},"Conversation cleared."))};
+$("#pp").onkeydown=e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))$("#pf").requestSubmit()};
+$("#pf").onsubmit=async e=>{e.preventDefault();if(ctrl){ctrl.abort();return}
+const text=$("#pp").value.trim();if(!text)return;const log=$("#log");if(!convo.length)log.replaceChildren();
+convo.push({role:"user",content:text});$("#pp").value="";
+log.append(h("div",{class:"msg"},h("div",{class:"who"},"You"),h("div",{class:"txt"},text)));
+const out=h("div",{class:"txt"}),meta=h("div",{class:"meta"},"Waiting for the first token…");
+log.append(h("div",{class:"msg"},h("div",{class:"who"},"Assistant"),out,meta));
+const stream=$("#ps").checked,model=$("#pm").value,t0=performance.now();let ttft=0,usage=null,content="";
+ctrl=new AbortController();$("#pgo").textContent="Stop";
+try{const body={model,messages:convo,stream};if(stream)body.stream_options={include_usage:true};
+const r=await api("/v1/chat/completions",{method:"POST",body,signal:ctrl.signal});const used=r.headers.get("X-Used-Model")||"";
+if(!r.ok){let m="HTTP "+r.status;try{const d=await r.json();m=(d.error&&d.error.message)||m}catch(_){}throw new Error(m)}
+if(stream&&(r.headers.get("Content-Type")||"").includes("event-stream")){const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
+for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith("data:"))continue;const data=line.slice(5).trim();if(data==="[DONE]")continue;let d;try{d=JSON.parse(data)}catch(_){continue}if(d.error)throw new Error(d.error.message||"stream error");if(d.usage)usage=d.usage;for(const c of d.choices||[]){const t=c.delta&&c.delta.content;if(t){if(!ttft)ttft=performance.now()-t0;content+=t;out.textContent=content}}}}}
+else{const d=await r.json();ttft=performance.now()-t0;content=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||"";usage=d.usage;out.textContent=content}
+convo.push({role:"assistant",content});const total=performance.now()-t0;
+fill(meta,h("span",{class:"mono"},used||model),h("span",{},"first token "+Math.round(ttft)+" ms"),h("span",{},"total "+Math.round(total)+" ms"),usage?h("span",{},n(usage.prompt_tokens)+" in, "+n(usage.completion_tokens)+" out tokens"):h("span",{},"no token count"))}
+catch(err){convo.pop();meta.className="meta err";fill(meta,err.name==="AbortError"?"Stopped.":err.message)}
+finally{ctrl=null;$("#pgo").textContent="Send"}};
+
+/* keys */
+let providers=[];
+function notesFor(id){const p=providers.find(x=>x.id===id),box=$("#knotes");if(!p){box.hidden=true;return}const o=p.notes||{};
+fill(box,o.limits||p.rate_limit_notes?h("div",{},"Free tier: "+(o.limits||p.rate_limit_notes)):null,o.steps?h("ol",{},o.steps.map(s=>h("li",{},s))):null,o.signup_url?h("a",{href:o.signup_url,target:"_blank",rel:"noopener noreferrer"},"Get a "+p.name+" key"):null,p.enabled?null:h("div",{class:"muted"},p.name+" is turned off in the proxy config, so its keys are stored but not used."));box.hidden=!box.childNodes.length}
+$("#kp").onchange=()=>notesFor($("#kp").value);
+$("#kf").onsubmit=async e=>{e.preventDefault();const msg=$("#kmsg");fill(msg,"Adding…");
+try{const k=await getJSON("/api/keys",{method:"POST",body:{provider:$("#kp").value,secret:$("#ks").value,label:$("#kl").value,validate:$("#kv").checked}});
+$("#ks").value="";$("#kl").value="";const c=k.check;fill(msg,"Added "+k.secret+(c?(c.ok?", the provider accepted it.":", but the check said: "+(c.error||"HTTP "+c.status)):"."));loaders.keys()}
+catch(err){msg.className="small err";fill(msg,err.message);setTimeout(()=>msg.className="small",4000)}};
+async function patch(id,body){try{await getJSON("/api/keys/"+id,{method:"PATCH",body});loaders.keys()}catch(e){banner(e.message)}}
+function keyRow(k,i,list){const res=h("div",{class:"small"});let armed=false;
+const del=h("button",{class:"q",type:"button",onclick:async()=>{if(!armed){armed=true;del.textContent="Confirm delete";del.className="bad";setTimeout(()=>{armed=false;del.textContent="Delete";del.className="q"},4000);return}try{await getJSON("/api/keys/"+k.id,{method:"DELETE"})}catch(e){}loaders.keys()}},"Delete");
+const test=h("button",{class:"q",type:"button",onclick:async()=>{test.disabled=true;fill(res,"Testing…");try{const c=await getJSON("/api/keys/"+k.id+"/test",{method:"POST"});const rl=c.rate_limit||{};const left=rl["X-Ratelimit-Remaining-Requests"];
+res.className="small "+(c.ok?"":"err");fill(res,c.ok?"Works: "+c.model+" answered in "+c.latency_ms+" ms"+(left?", "+left+" requests left":""):"Failed on "+c.model+": "+(c.error||"HTTP "+c.status))}catch(e){res.className="small err";fill(res,e.message)}test.disabled=false}},"Test");
+const state=!k.enabled?h("span",{class:"chip off"},"off"):k.active?h("span",{class:"chip on"},"in use"):h("span",{class:"chip off"},"not used");
+return h("tr",{},h("td",{},h("input",{class:"lbl",value:k.label,"aria-label":"Label for "+k.secret,onchange:e=>patch(k.id,{label:e.target.value})})),
+h("td",{class:"mono"},k.secret),h("td",{},state),
+h("td",{},h("label",{class:"small"},h("input",{type:"checkbox",checked:k.enabled,onchange:e=>patch(k.id,{enabled:e.target.checked})}),"Enabled")),
+h("td",{},h("div",{class:"row"},h("button",{class:"q",type:"button","aria-label":"Move up",disabled:i===0,onclick:()=>patch(k.id,{position:i-1})},"Up"),h("button",{class:"q",type:"button","aria-label":"Move down",disabled:i===list.length-1,onclick:()=>patch(k.id,{position:i+1})},"Down"),test,del),res))}
+loaders.keys=async()=>{const box=$("#klist");try{const[p,k]=await Promise.all([getJSON("/api/providers"),getJSON("/api/keys")]);providers=p.providers;
+const sel=$("#kp"),was=sel.value;const sorted=[...providers].filter(x=>!x.keyless||x.keys).sort((a,b)=>(b.enabled-a.enabled)||a.name.localeCompare(b.name));
+fill(sel,sorted.map(x=>h("option",{value:x.id},x.name+(x.enabled?"":" (turned off)"))));if(was)sel.value=was;notesFor(sel.value);
+const groups={};for(const key of k.keys)(groups[key.provider]=groups[key.provider]||[]).push(key);
+if(!k.keys.length){fill(box,h("p",{class:"panel muted"},"No keys yet. Add one above; keys from the server's .env are imported on its first start."));return}
+fill(box,Object.entries(groups).map(([pid,list])=>{const p=providers.find(x=>x.id===pid);return h("div",{class:"panel"},h("h2",{},(p?p.name:pid)+" ",h("span",{class:"muted small"},list.filter(x=>x.active).length+" of "+list.length+" in use, tried in this order")),h("div",{style:"overflow-x:auto"},h("table",{},h("tbody",{},list.map(keyRow)))))}))}catch(e){fail(box,e)}};
+
+/* usage */
+function meter(label,rem,lim,reset){if(rem==null||rem<0)return null;const pct=lim>0?Math.max(0,Math.min(100,rem/lim*100)):(rem>0?100:0);
+return h("div",{class:"meter"},h("span",{},label),h("div",{class:"bar"+(rem===0?" zero":pct<25?" lo":""),role:"meter","aria-valuenow":rem,"aria-valuemin":0,"aria-valuemax":lim>0?lim:rem,"aria-label":label+" left"},h("i",{style:"width:"+pct+"%"})),h("span",{class:"when muted"},n(rem)+(lim>0?" of "+n(lim):"")+" left"+(reset?(new Date(reset)>Date.now()?", resets "+rel(reset):", has reset since"):"")))}
+function spark(days,today){const out=[];const d0=new Date(today+"T00:00:00Z");let max=1;const vals=[];for(let i=6;i>=0;i--){const d=new Date(d0-i*864e5).toISOString().slice(0,10);const v=(days[d]||{}).requests||0;vals.push([d,v]);max=Math.max(max,v)}
+return h("div",{class:"spark","aria-label":"Requests over the last 7 days: "+vals.map(x=>x[1]).join(", ")},vals.map(([d,v])=>h("i",{class:d===today?"today":"",style:"height:"+Math.max(4,v/max*100)+"%",title:d+": "+v+" requests"})))}
+function usageCard(title,sub,u,cds,today){const kids=[h("h2",{},title+" ",h("span",{class:"muted small mono"},sub))];
+if(!u&&!cds.length){kids.push(h("p",{class:"muted small"},"No requests yet."));return h("div",{class:"panel"},kids)}
+if(u){const t=u.today;kids.push(h("div",{class:"row"},h("div",{class:"stats"},[["requests",t.requests],["answered",t.successes],["failed",t.failures],["tokens",t.total_tokens]].map(([l,v])=>h("div",{},h("b",{},n(v)),h("span",{},l+" today")))),h("span",{class:"grow"}),spark(u.days||{},today)));
+if(u.last_error)kids.push(h("p",{class:"small"},h("span",{class:"err"},"Last error: "+u.last_error)," ",h("span",{class:"muted"},rel(u.last_error_at))));
+for(const[m,l]of Object.entries(u.limits||{})){const rows=[meter("Requests",l.remaining_requests,l.limit_requests,l.reset_requests_at),meter("Tokens",l.remaining_tokens,l.limit_tokens,l.reset_tokens_at)].filter(Boolean);
+if(l.retry_after_until&&new Date(l.retry_after_until)>Date.now())rows.push(h("div",{class:"small warn"},"Provider asked to wait until "+rel(l.retry_after_until)));
+if(rows.length)kids.push(h("div",{},h("div",{class:"mtitle"},m),rows,h("div",{class:"muted small"},"as of "+rel(l.at))))}}
+if(cds.length)kids.push(h("div",{class:"small",style:"margin-top:8px"},h("div",{class:"muted"},"Paused by the proxy"),h("ul",{},cds.map(c=>h("li",{},h("span",{class:"mono"},c.model||(c.scope==="provider"?"whole provider":"this key"))," until "+rel(c.until))))));
+return h("div",{class:"panel"},kids)}
+let utimer=null;
+loaders.usage=async()=>{const box=$("#ulist");try{const d=await getJSON("/api/usage");if(!providers.length)try{providers=(await getJSON("/api/providers")).providers}catch(_){}
+const name=id=>{const p=providers.find(x=>x.id===id);return p?p.name:id};fill($("#uday"),"Today is "+d.day+" (UTC). Refreshes every 15 s while open.");
+const cards=d.keys.map(k=>usageCard(name(k.provider)+(k.label?": "+k.label:""),k.secret,k.usage,k.cooldowns,d.day));
+for(const u of d.untracked_keys)cards.push(usageCard(name(u.provider)+": key not in the store",u.id,u.usage,[],d.day));
+const shared=d.cooldowns.filter(c=>!c.key_id);if(shared.length)cards.push(h("div",{class:"panel"},h("h2",{},"Paused for every key"),h("ul",{class:"small"},shared.map(c=>h("li",{},name(c.provider)+" ",h("span",{class:"mono"},c.model||"(all models)")," until "+rel(c.until))))));
+const up=Object.entries(d.upstream||{});if(up.length)cards.push(h("details",{class:"panel"},h("summary",{},"Requests per model in the proxy's own daily window"),h("table",{},h("tbody",{},up.flatMap(([p,ms])=>Object.entries(ms).sort((a,b)=>b[1]-a[1]).map(([m,c])=>h("tr",{},h("td",{},name(p)),h("td",{class:"mono"},m),h("td",{},n(c)))))))));
+fill(box,cards.length?cards:h("p",{class:"panel muted"},"No keys yet."))}catch(e){fail(box,e)}
+clearTimeout(utimer);utimer=setTimeout(()=>{if(current==="usage"&&!document.hidden)loaders.usage()},15000)};
+$("#ur").onclick=()=>loaders.usage();
+
+/* models */
+let models=[];
+function renderModels(){const q=$("#mq").value.toLowerCase(),p=$("#mp").value,c=$("#mc").value,usable=$("#mu").checked;
+const rows=models.filter(m=>(!q||m.model.toLowerCase().includes(q))&&(!p||m.provider===p)&&(!c||m.capabilities.includes(c))&&(!usable||(m.provider_enabled&&m.provider_has_key)));
+fill($("#mn"),rows.length>300?"Showing 300 of "+n(rows.length)+" models; narrow the search to see the rest.":n(rows.length)+" models");
+fill($("#mt"),rows.slice(0,300).map(m=>h("tr",{},h("td",{class:"mono"},m.model),h("td",{},m.provider),h("td",{},m.context_window?n(m.context_window):"–"),h("td",{},m.params_b?m.params_b+"B":"–"),h("td",{class:"small"},m.capabilities.join(", ")||"–"))))}
+for(const id of["#mq","#mp","#mc","#mu"])$(id).addEventListener("input",renderModels);
+loaders.models=async()=>{try{models=(await getJSON("/api/models")).models;const ps=[...new Set(models.map(m=>m.provider))].sort(),cs=[...new Set(models.flatMap(m=>m.capabilities))].sort();
+fill($("#mp"),h("option",{value:""},"All"),ps.map(x=>h("option",{value:x},x)));fill($("#mc"),h("option",{value:""},"Anything"),cs.map(x=>h("option",{value:x},x)));renderModels()}catch(e){fail($("#mt"),e)}};
+
+addEventListener("hashchange",()=>{const t=location.hash.slice(1);if(t!==current&&loaders[t])show(t,true)});
+show((location.hash||"#play").slice(1).replace(/[^a-z]/g,"")||"play");
+if(!["play","keys","usage","models"].includes(current))show("play");
+</script>
+</body>
+</html>

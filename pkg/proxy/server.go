@@ -209,6 +209,7 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	handler = recoveryMiddleware(handler)
 	handler = authMiddleware(cfg.Proxy.AuthToken, handler)
+	handler = s.aggHandler(handler) // llm-aggregator Seam S2 (FORK.md)
 
 	s.httpServer = &http.Server{
 		Addr:         net.JoinHostPort(cfg.Proxy.Host, strconv.Itoa(cfg.Proxy.Port)),

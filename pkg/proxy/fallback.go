@@ -387,7 +387,9 @@ func (fc *FallbackChain) attempt(ctx context.Context, providerID, modelID string
 			callCfg.APIKey = keys[slot]
 			callCfg.APIKeyEnv = ""
 		}
+		started := time.Now() // llm-aggregator Seam S1 (FORK.md)
 		res := fc.callOnce(ctx, callCfg, providerID, modelID, body, estTokens)
+		observeAttempt(providerID, modelID, slot, keys, started, res) // llm-aggregator Seam S1
 		calls += res.calls
 		res.calls = calls
 		if isKeyRejection(res.resp) {

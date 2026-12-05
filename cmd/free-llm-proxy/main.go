@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/kaiser-data/free-llm-proxy-router/pkg/agg" // llm-aggregator Seam S3
 	"github.com/kaiser-data/free-llm-proxy-router/pkg/catalog"
 	"github.com/kaiser-data/free-llm-proxy-router/pkg/config"
 	"github.com/kaiser-data/free-llm-proxy-router/pkg/models"
@@ -66,6 +67,10 @@ func runProxy(cmd *cobra.Command, args []string) error {
 	}
 	if allowNoAuth {
 		cfg.Proxy.AllowNoAuth = true
+	}
+	aggApp, err := agg.Load(cfg) // llm-aggregator Seam S3 (FORK.md)
+	if err != nil {
+		return fmt.Errorf("llm-aggregator: %w", err)
 	}
 
 	// Load model catalog (bundled catalog.json until the first scan writes cfg.Catalog.Path)
@@ -169,6 +174,7 @@ func runProxy(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
+	aggApp.Attach(srv) // llm-aggregator Seam S3
 
 	// Handle graceful shutdown
 	ctx, cancel := context.WithCancel(context.Background())
@@ -195,6 +201,7 @@ func runProxy(cmd *cobra.Command, args []string) error {
 
 	// Watch config for hot-reload
 	stopWatch, err := config.Watch(cfgFile, func(newCfg *config.Config) {
+		aggApp.Reloaded(newCfg) // llm-aggregator Seam S3
 		if err := srv.UpdateConfig(newCfg); err != nil {
 			log.Printf("proxy: config reload rejected, keeping the previous config: %v", err)
 			return
@@ -218,6 +225,7 @@ func runProxy(cmd *cobra.Command, args []string) error {
 		if err := reliability.Save(reliabilityTracker, relPath); err != nil {
 			log.Printf("saving reliability: %v", err)
 		}
+		aggApp.SaveState() // llm-aggregator Seam S3
 	}
 	go func() {
 		ticker := time.NewTicker(5 * time.Minute)
