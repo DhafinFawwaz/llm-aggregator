@@ -73,7 +73,7 @@ th{font-weight:500;color:var(--muted);font-size:13px;border-top:0}
 <h1>llm-aggregator</h1>
 <form class="tok" id="tokf">
 <input id="tok" type="password" autocomplete="off" placeholder="Proxy token" aria-label="Proxy token (PROXY_AUTH_TOKEN)">
-<button class="q" type="submit">Save token</button>
+<button class="q" type="submit" title="Kept until this tab closes">Use token</button>
 </form>
 </header>
 <div id="banner" hidden></div>
@@ -97,6 +97,7 @@ th{font-weight:500;color:var(--muted);font-size:13px;border-top:0}
 <button type="button" class="q" id="pc">Clear conversation</button>
 <button type="submit" id="pgo">Send</button>
 </div>
+<p class="small muted" style="margin:8px 0 0">A picked model is tried first, at the Provider it is listed under. If that fails, the proxy answers with auto instead.</p>
 </form>
 </section>
 <section id="keys" role="tabpanel" hidden>
@@ -134,11 +135,11 @@ th{font-weight:500;color:var(--muted);font-size:13px;border-top:0}
 const $=s=>document.querySelector(s);
 function h(t,a,...kids){const e=document.createElement(t);for(const[k,v]of Object.entries(a||{})){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="class")e.className=v;else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
 const fill=(el,...kids)=>{el.replaceChildren();for(const c of kids.flat())if(c!=null&&c!==false)el.append(c instanceof Node?c:document.createTextNode(String(c)))};
-let token=localStorage.getItem("agg_token")||"";
+localStorage.removeItem("agg_token");let token=sessionStorage.getItem("agg_token")||"";
 $("#tok").value=token;
-$("#tokf").onsubmit=e=>{e.preventDefault();token=$("#tok").value.trim();localStorage.setItem("agg_token",token);$("#banner").hidden=true;show(current,true)};
+$("#tokf").onsubmit=e=>{e.preventDefault();token=$("#tok").value.trim();sessionStorage.setItem("agg_token",token);$("#banner").hidden=true;show(current,true)};
 function banner(msg){const b=$("#banner");fill(b,msg);b.hidden=false}
-async function api(path,opt={}){const headers={...(opt.headers||{})};if(token)headers.Authorization="Bearer "+token;let body=opt.body;if(body&&typeof body!=="string"){body=JSON.stringify(body);headers["Content-Type"]="application/json"}let r;try{r=await fetch(path,{...opt,body,headers})}catch(e){if(e.name==="AbortError")throw e;throw new Error("Can't reach the proxy. Check that it is running, then refresh.")}if(r.status===401)banner("The proxy needs its token. Enter PROXY_AUTH_TOKEN above and save it.");if(r.status===403)banner("The admin API only answers on this machine while the proxy has no token. Set PROXY_AUTH_TOKEN on the server, then enter it above.");return r}
+async function api(path,opt={}){const headers={...(opt.headers||{})};if(token)headers.Authorization="Bearer "+token;let body=opt.body;if(body&&typeof body!=="string")body=JSON.stringify(body);if((opt.method||"GET")!=="GET")headers["Content-Type"]="application/json";let r;try{r=await fetch(path,{...opt,body,headers})}catch(e){if(e.name==="AbortError")throw e;throw new Error("Can't reach the proxy. Check that it is running, then refresh.")}if(r.status===401)banner("The proxy needs its token. Enter PROXY_AUTH_TOKEN above and save it.");if(r.status===403)banner("The admin API only answers on this machine while the proxy has no token. Set PROXY_AUTH_TOKEN on the server, then enter it above.");return r}
 async function getJSON(path,opt){const r=await api(path,opt);let d=null;try{d=await r.json()}catch(_){}if(!r.ok)throw new Error((d&&d.error&&d.error.message)||("HTTP "+r.status));return d}
 const n=x=>x==null?"–":Number(x).toLocaleString();
 function rel(t){if(!t)return"";const s=Math.round((new Date(t)-Date.now())/1000),a=Math.abs(s);const v=a<90?a+" s":a<5400?Math.round(a/60)+" min":a<129600?Math.round(a/3600)+" h":Math.round(a/86400)+" d";return s>=0?"in "+v:v+" ago"}
@@ -152,7 +153,12 @@ $("nav").onkeydown=e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;const
 
 /* playground */
 let convo=[],ctrl=null;
-loaders.play=async()=>{try{const d=await getJSON("/v1/models");const ids=(d.data||[]).map(m=>m.id).filter(id=>id!=="auto");fill($("#pm"),h("option",{value:"auto"},"auto"),ids.map(id=>h("option",{value:id},id)))}catch(e){}};
+loaders.play=async()=>{try{const[v,a]=await Promise.all([getJSON("/v1/models"),getJSON("/api/models")]);
+const routes=(v.data||[]).filter(m=>m.owned_by==="free-llm-proxy-router"&&m.id!=="auto").map(m=>m.id),by={};
+for(const m of a.models||[])if(m.provider_enabled&&m.provider_has_key)(by[m.provider]=by[m.provider]||[]).push(m.model);
+const sel=$("#pm"),cur=sel.value;
+fill(sel,h("optgroup",{label:"Routing"},h("option",{value:"auto"},"auto"),routes.map(id=>h("option",{value:id},id))),Object.keys(by).sort().map(p=>h("optgroup",{label:p},by[p].sort().map(m=>h("option",{value:p+"/"+m,"data-pin":m},m+" ("+p+")")))));
+if([...sel.options].some(o=>o.value===cur))sel.value=cur}catch(e){}};
 $("#pc").onclick=()=>{convo=[];fill($("#log"),h("p",{class:"muted"},"Conversation cleared."))};
 $("#pp").onkeydown=e=>{if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))$("#pf").requestSubmit()};
 $("#pf").onsubmit=async e=>{e.preventDefault();if(ctrl){ctrl.abort();return}
@@ -161,16 +167,17 @@ convo.push({role:"user",content:text});$("#pp").value="";
 log.append(h("div",{class:"msg"},h("div",{class:"who"},"You"),h("div",{class:"txt"},text)));
 const out=h("div",{class:"txt"}),meta=h("div",{class:"meta"},"Waiting for the first token…");
 log.append(h("div",{class:"msg"},h("div",{class:"who"},"Assistant"),out,meta));
-const stream=$("#ps").checked,model=$("#pm").value,t0=performance.now();let ttft=0,usage=null,content="";
+const stream=$("#ps").checked,model=$("#pm").value,pin=($("#pm").selectedOptions[0]||{dataset:{}}).dataset.pin,t0=performance.now();let ttft=0,usage=null,content="",said="";
 ctrl=new AbortController();$("#pgo").textContent="Stop";
 try{const body={model,messages:convo,stream};if(stream)body.stream_options={include_usage:true};
 const r=await api("/v1/chat/completions",{method:"POST",body,signal:ctrl.signal});const used=r.headers.get("X-Used-Model")||"";
 if(!r.ok){let m="HTTP "+r.status;try{const d=await r.json();m=(d.error&&d.error.message)||m}catch(_){}throw new Error(m)}
 if(stream&&(r.headers.get("Content-Type")||"").includes("event-stream")){const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
-for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith("data:"))continue;const data=line.slice(5).trim();if(data==="[DONE]")continue;let d;try{d=JSON.parse(data)}catch(_){continue}if(d.error)throw new Error(d.error.message||"stream error");if(d.usage)usage=d.usage;for(const c of d.choices||[]){const t=c.delta&&c.delta.content;if(t){if(!ttft)ttft=performance.now()-t0;content+=t;out.textContent=content}}}}}
-else{const d=await r.json();ttft=performance.now()-t0;content=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||"";usage=d.usage;out.textContent=content}
+for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith("data:"))continue;const data=line.slice(5).trim();if(data==="[DONE]")continue;let d;try{d=JSON.parse(data)}catch(_){continue}if(d.error)throw new Error(d.error.message||"stream error");if(d.model)said=d.model;if(d.usage)usage=d.usage;for(const c of d.choices||[]){const t=c.delta&&c.delta.content;if(t){if(!ttft)ttft=performance.now()-t0;content+=t;out.textContent=content}}}}}
+else{const d=await r.json();ttft=performance.now()-t0;said=d.model||"";content=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||"";usage=d.usage;out.textContent=content}
 convo.push({role:"assistant",content});const total=performance.now()-t0;
-fill(meta,h("span",{class:"mono"},used||model),h("span",{},"first token "+Math.round(ttft)+" ms"),h("span",{},"total "+Math.round(total)+" ms"),usage?h("span",{},n(usage.prompt_tokens)+" in, "+n(usage.completion_tokens)+" out tokens"):h("span",{},"no token count"))}
+const answered=used||said,fell=pin&&answered&&!answered.includes(pin)&&!pin.includes(answered);
+fill(meta,h("span",{class:"mono"},answered||model),fell?h("span",{class:"err"},model+" failed, so auto answered"):null,h("span",{},"first token "+Math.round(ttft)+" ms"),h("span",{},"total "+Math.round(total)+" ms"),usage?h("span",{},n(usage.prompt_tokens)+" in, "+n(usage.completion_tokens)+" out tokens"):h("span",{},"no token count"))}
 catch(err){convo.pop();meta.className="meta err";fill(meta,err.name==="AbortError"?"Stopped.":err.message)}
 finally{ctrl=null;$("#pgo").textContent="Send"}};
 
