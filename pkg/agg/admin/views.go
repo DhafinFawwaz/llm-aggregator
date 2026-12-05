@@ -95,11 +95,23 @@ func (a *api) getUsage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	keys := []KeyUsageView{}
-	for _, kv := range a.views() {
+	views := a.views()
+	account := a.accountLimits(r.Context(), views)
+	for _, kv := range views {
 		v := KeyUsageView{KeyView: kv, Cooldowns: []Cooldown{}}
 		if k, ok := tracked[kv.ID]; ok {
 			v.Usage = usageView(k, today)
 			delete(tracked, kv.ID)
+		}
+		if lim := account[kv.ID]; lim != nil {
+			if v.Usage == nil {
+				v.Usage = &UsageView{Days: map[string]*usage.Day{}}
+			}
+			limits := map[string]*usage.Limit{AccountLimitName: lim}
+			for m, l := range v.Usage.Limits { // copy: the snapshot's map is not ours to change
+				limits[m] = l
+			}
+			v.Usage.Limits = limits
 		}
 		for _, c := range cooldowns {
 			if c.KeyID == kv.ID {

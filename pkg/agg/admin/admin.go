@@ -55,7 +55,7 @@ func Register(handle func(pattern string, h http.Handler), d Deps) {
 	if d.Client == nil {
 		d.Client = &http.Client{Timeout: 30 * time.Second}
 	}
-	a := &api{d}
+	a := &api{Deps: d, acct: &accountCache{m: map[string]accountEntry{}}}
 	route := func(pattern string, f http.HandlerFunc) { handle(pattern, a.auth(f)) }
 	route("GET /api/keys", a.listKeys)
 	route("POST /api/keys", a.addKey)
@@ -85,7 +85,10 @@ func (a *api) session(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"proxy_token": a.Token(), "separate_admin_token": separate})
 }
 
-type api struct{ Deps }
+type api struct {
+	Deps
+	acct *accountCache
+}
 
 // KeyView is a Key as the API shows it: the secret only ever masked.
 type KeyView struct {

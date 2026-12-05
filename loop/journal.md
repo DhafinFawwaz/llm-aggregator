@@ -25,3 +25,4 @@ Rows marked *backfilled* were written when the journal was created (2026-12-05) 
 | 2026-12-05T04:36Z | T17 | done | pass | AGG_ADMIN_TOKEN for /api/*, /api/session gives the UI the proxy token |
 | 2026-12-05T04:36Z | T19 | review | pass | upload-keys.py + docs/using-the-api.md; the user runs the real upload |
 | 2026-12-05T04:41Z | T12 | review | pass | redeployed c4be440: 4 Providers ready, catalog replica pulled and hot-reloaded, admin token generated (runtime only), / 200, /v1 + /api 401, cross-site 403 |
+| 2026-12-05T04:46Z | T20 | done | pass | OpenRouter free requests left per Key from /api/v1/key (live: 47 of 50) |

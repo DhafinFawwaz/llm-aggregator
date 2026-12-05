@@ -216,3 +216,12 @@ tasks:
     run_note: 'User ran it against the deploy 2026-12-05 04:37Z: 4 Providers ready after the redeploy (openrouter, groq, gemini, huggingface).'
     notes: 'Tested locally with a fake key: dry run, refused http, 401 with the proxy token, 422 from Groq with the admin token. The user runs the real upload (Claude never sends real keys).'
 
+  - id: T20
+    title: 'Account Limits: OpenRouter free requests left per Key'
+    plan_ref: "2 Goals"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T09]
+    acceptance: 'For OpenRouter Keys, /api/usage adds a Limit from GET <base_url>/key (free_model_daily_requests), cached per Key for a minute, also for Keys with no requests yet; the Usage tab shows it as a meter. Gemini and Hugging Face offer no such API, so they stay counted-only.'
+    verify: 'go test ./pkg/agg/admin/ -run AccountLimit -v'
+
