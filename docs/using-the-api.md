@@ -52,6 +52,17 @@ curl https://api.llm.dhafinfawwaz.com/v1/chat/completions -H "Authorization: Bea
 
 Use it for private data: Gemini's free tier may use prompts for training. For stricter privacy name the only Providers you trust instead, so a Provider added to the proxy later never sees your prompts: `X-Only-Providers: groq,cerebras`. Both headers may be sent; a Provider must be allowed and not excluded. A skipped Provider costs no attempt. If only excluded Providers could answer, you get `503`. One limit: a cached answer (non-streaming, no tools, temperature 0 or unset) may have come from any Provider; send `temperature` above 0 or tools to avoid the cache. OpenRouter's free models include Google-hosted ones; exclude `openrouter` too if that matters.
 
+## Providers that need deployment settings
+
+Two environment variables on the proxy's deployment (Coolify) reach Providers upstream's catalog does not cover. `AGG_BASE_URL_<PROVIDER>` (the ID upper-cased, `-` as `_`) sets that Provider's base URL and enables it, for URLs that hold an account ID; `AGG_EXTRA_MODELS` lists `provider/model` ids to add to the catalog. Cloudflare Workers AI:
+
+```
+AGG_BASE_URL_CLOUDFLARE_WORKERS_AI=https://api.cloudflare.com/client/v4/accounts/<account id>/ai/v1
+AGG_EXTRA_MODELS=cloudflare-workers-ai/@cf/openai/gpt-oss-120b,cloudflare-workers-ai/@cf/openai/gpt-oss-20b
+```
+
+then add a Workers AI token as the `cloudflare-workers-ai` Key in the web UI, and ask for `cloudflare-workers-ai/@cf/openai/gpt-oss-120b`.
+
 ## Errors to handle
 
 - `503` with `X-Proxy-Exhausted: true` and `Retry-After`: every free option is cooling down or out of quota. OpenAI SDKs retry this on their own; give them `max_retries` of 2 or more.

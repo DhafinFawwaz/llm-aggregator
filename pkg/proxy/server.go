@@ -173,6 +173,7 @@ func preResolveProviders(hosts []string) {
 
 // UpdateCatalog hot-reloads the model catalog.
 func (s *Server) UpdateCatalog(cat *catalog.Catalog) {
+	cat = withExtraModels(cat) // llm-aggregator Seam S7
 	s.catalog.Store(newCatalogSnapshot(cat))
 }
 

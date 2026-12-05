@@ -109,6 +109,7 @@ func (a *App) Reloaded(cfg *config.Config) {
 		log.Printf("keystore: imported %d key(s) from the environment into %s", n, DataDir())
 	}
 	a.Keys.Apply(cfg)
+	applyBaseURLs(cfg)
 }
 
 // Attach connects the App to the running server: it mounts the /api/*
