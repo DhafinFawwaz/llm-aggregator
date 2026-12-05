@@ -8,6 +8,7 @@ A personal fork of [kaiser-data/free-llm-proxy-router](https://github.com/kaiser
 - `loop/`: the task loop. `loop/tasks.yaml` is the queue with status, `loop/journal.md` one row per run, `loop/runs/` one log per run, `loop/status.sh` the overview; `loop/README.md` explains it. Work it with the `work-task` skill (`/work-task`, `/loop /work-task`, or `loop/run.sh` headless).
 - `FORK.md`: every edit to an upstream file (a Seam). Read it before touching any upstream file; update it in the same change.
 - `docs/adr/`: decisions; 0006 (fork) and 0007 (mergeable fork) are the live ones. Write one when a decision is hard to reverse, surprising, and a real trade-off.
+- `docs/using-the-api.md`: how another project calls the deploy (base URL, tokens, models, errors). `scripts/upload-keys.py` adds `.env` keys to a running proxy; the user runs it (Claude never sends real keys anywhere).
 - `GLOSSARY.md`: vocabulary (upstream's terms + fork additions). Use its terms in code, API fields and docs.
 - Upstream's own docs: `README.md`, `docs/`, `configs/config.example.yaml`. Upstream's tests in `pkg/*/..._test.go` show how to test against mock providers.
 - Provider signup notes for the UI: `~/tsunamiadvisor/expired-patent-opportunity-agent/llm/src/freellm/providers.yaml` (the Python `freellm` library).
@@ -55,6 +56,7 @@ Every stretch of work leaves this harness better:
 - 2026-12-05 ports: other local services listen on 1808x (18083 answers "Auth Cookie is invalid"). `scripts/smoke.sh` now exits when the proxy fails to bind; pick another port if it does.
 - 2026-12-05 deploy: the user creates Coolify apps by hand (creating through the Coolify MCP failed for their setup), but the MCP reads and updates the app fine (app `l4kkwgc0oso444ggs04ocgos`, compose build pack, `/docker-compose.yaml` on `main`, domain `api.llm.dhafinfawwaz.com`). Never put a token or key into Coolify yourself: the proxy token comes from Coolify's generated `SERVICE_PASSWORD_64_PROXYTOKEN`, and the user adds provider keys in the UI.
 - 2026-12-05 push gate: a user-level plugin hook blocks `git push` until its `secure-review` skill stamps the **working tree** (not HEAD). Commit everything, start the review, and edit nothing until it finishes, or the stamp matches neither and the push stays blocked.
+- 2026-12-05 coolify: on a compose app the per-service domain lives in the UI field "Domains for <service>" (`https://host:8080`); the API's `domains` only sets the app `fqdn`, which compose ignores, and the MCP drops `docker_compose_domains`. Coolify passes every env var as a Docker build arg by default, so untick "Available at Buildtime" for secrets. The Let's Encrypt cert arrives ~30 s after the first deploy (Traefik's default cert until then, curl exit 60).
 - 2026-12-05 github: `gh search repos "<words>"` returned nothing for multi-word queries. Find prior art with web search, then read the candidates with `gh api repos/<o>/<r>` (stars, last push) and `gh api repos/<o>/<r>/readme -H "Accept: application/vnd.github.raw"`.
 
 ### Upstream code (read at 728e524)

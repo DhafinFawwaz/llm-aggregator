@@ -77,8 +77,14 @@ func (f *fakeLimiter) Snapshot() *ratelimit.UsageSnapshot    { return f.snap }
 // applyKeys points the config at the store, as agg.App does on every change.
 func (e *env) applyKeys() { e.keys.Apply(e.cfg) }
 
-func newEnv(t *testing.T, token string) *env {
+// newEnv builds the API with proxy token `token` and, if given, a separate
+// admin token.
+func newEnv(t *testing.T, token string, admin ...string) *env {
 	t.Helper()
+	adminToken := ""
+	if len(admin) > 0 {
+		adminToken = admin[0]
+	}
 	for _, n := range []string{"AGG_KEY_TESTPROV", "AGG_KEY_TESTPROV_2", "AGG_KEY_TESTPROV_3", "AGG_KEY_GROQ"} {
 		t.Setenv(n, "")
 	}
@@ -106,6 +112,7 @@ func newEnv(t *testing.T, token string) *env {
 		Config:  func() *config.Config { return cfg },
 		Catalog: func() *catalog.Catalog { return cat },
 		Token:   func() string { return token },
+		Admin:   func() string { return adminToken },
 	})
 	return &env{h: mux, keys: ks, token: token, prov: prov, cfg: cfg, usage: u, limiter: lim}
 }
@@ -231,6 +238,33 @@ func TestAuth_RefusesOtherSites(t *testing.T) {
 				t.Errorf("token %q, GET with Host %s: %d, want 200", token, host, code)
 			}
 		}
+	}
+}
+
+// TestAdminToken is T17: with a separate admin token, the proxy token that
+// /v1 clients hold no longer manages Keys, and the admin page gets the proxy
+// token for its Playground from /api/session.
+func TestAdminToken(t *testing.T) {
+	e := newEnv(t, "proxy-tok", "admin-tok")
+	add := `{"provider":"testprov","secret":"sk_live_admin_test_0123456789","validate":false}`
+	if code, _, _ := e.doFrom(t, "203.0.113.9:1", "proxy-tok", "POST", "/api/keys", add); code != 401 {
+		t.Errorf("proxy token on POST /api/keys: %d, want 401", code)
+	}
+	if code, _, _ := e.doFrom(t, "203.0.113.9:1", "proxy-tok", "GET", "/api/session", ""); code != 401 {
+		t.Errorf("proxy token on GET /api/session: %d, want 401", code)
+	}
+	if code, _, raw := e.doFrom(t, "203.0.113.9:1", "admin-tok", "POST", "/api/keys", add); code != http.StatusCreated {
+		t.Errorf("admin token on POST /api/keys: %d %s, want 201", code, raw)
+	}
+	code, out, _ := e.doFrom(t, "203.0.113.9:1", "admin-tok", "GET", "/api/session", "")
+	if code != 200 || out["proxy_token"] != "proxy-tok" || out["separate_admin_token"] != true {
+		t.Errorf("GET /api/session = %d %v, want the proxy token and separate_admin_token", code, out)
+	}
+
+	same := newEnv(t, "proxy-tok")
+	code, out, _ = same.doFrom(t, "203.0.113.9:1", "proxy-tok", "GET", "/api/session", "")
+	if code != 200 || out["proxy_token"] != "proxy-tok" || out["separate_admin_token"] != false {
+		t.Errorf("one token: GET /api/session = %d %v", code, out)
 	}
 }
 

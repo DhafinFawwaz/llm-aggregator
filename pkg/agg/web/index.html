@@ -72,7 +72,7 @@ th{font-weight:500;color:var(--muted);font-size:13px;border-top:0}
 <header>
 <h1>llm-aggregator</h1>
 <form class="tok" id="tokf">
-<input id="tok" type="password" autocomplete="off" placeholder="Proxy token" aria-label="Proxy token (PROXY_AUTH_TOKEN)">
+<input id="tok" type="password" autocomplete="off" placeholder="Token" aria-label="Admin token: AGG_ADMIN_TOKEN, or PROXY_AUTH_TOKEN when there is no admin token">
 <button class="q" type="submit" title="Kept until this tab closes">Use token</button>
 </form>
 </header>
@@ -137,9 +137,12 @@ function h(t,a,...kids){const e=document.createElement(t);for(const[k,v]of Objec
 const fill=(el,...kids)=>{el.replaceChildren();for(const c of kids.flat())if(c!=null&&c!==false)el.append(c instanceof Node?c:document.createTextNode(String(c)))};
 localStorage.removeItem("agg_token");let token=sessionStorage.getItem("agg_token")||"";
 $("#tok").value=token;
-$("#tokf").onsubmit=e=>{e.preventDefault();token=$("#tok").value.trim();sessionStorage.setItem("agg_token",token);$("#banner").hidden=true;show(current,true)};
+/* /v1 takes the proxy token; with a separate admin token, /api/session hands it to the page (kept in memory only) */
+let proxyTok="",sess=Promise.resolve();
+function loadSession(){proxyTok="";sess=token?getJSON("/api/session").then(d=>{proxyTok=d.proxy_token||""}).catch(()=>{}):Promise.resolve();return sess}
+$("#tokf").onsubmit=e=>{e.preventDefault();token=$("#tok").value.trim();sessionStorage.setItem("agg_token",token);$("#banner").hidden=true;loadSession();show(current,true)};
 function banner(msg){const b=$("#banner");fill(b,msg);b.hidden=false}
-async function api(path,opt={}){const headers={...(opt.headers||{})};if(token)headers.Authorization="Bearer "+token;let body=opt.body;if(body&&typeof body!=="string")body=JSON.stringify(body);if((opt.method||"GET")!=="GET")headers["Content-Type"]="application/json";let r;try{r=await fetch(path,{...opt,body,headers})}catch(e){if(e.name==="AbortError")throw e;throw new Error("Can't reach the proxy. Check that it is running, then refresh.")}if(r.status===401)banner("The proxy needs its token. Enter PROXY_AUTH_TOKEN above and save it.");if(r.status===403)banner("The admin API only answers on this machine while the proxy has no token. Set PROXY_AUTH_TOKEN on the server, then enter it above.");return r}
+async function api(path,opt={}){const v1=path.startsWith("/v1/");if(v1)await sess;const t=v1?(proxyTok||token):token;const headers={...(opt.headers||{})};if(t)headers.Authorization="Bearer "+t;let body=opt.body;if(body&&typeof body!=="string")body=JSON.stringify(body);if((opt.method||"GET")!=="GET")headers["Content-Type"]="application/json";let r;try{r=await fetch(path,{...opt,body,headers})}catch(e){if(e.name==="AbortError")throw e;throw new Error("Can't reach the proxy. Check that it is running, then refresh.")}if(r.status===401)banner("The token is missing or wrong. Enter the admin token above (AGG_ADMIN_TOKEN, or PROXY_AUTH_TOKEN when there is none) and choose Use token.");if(r.status===403)banner("The admin API only answers on this machine while the proxy has no token. Set PROXY_AUTH_TOKEN on the server, then enter it above.");return r}
 async function getJSON(path,opt){const r=await api(path,opt);let d=null;try{d=await r.json()}catch(_){}if(!r.ok)throw new Error((d&&d.error&&d.error.message)||("HTTP "+r.status));return d}
 const n=x=>x==null?"–":Number(x).toLocaleString();
 function rel(t){if(!t)return"";const s=Math.round((new Date(t)-Date.now())/1000),a=Math.abs(s);const v=a<90?a+" s":a<5400?Math.round(a/60)+" min":a<129600?Math.round(a/3600)+" h":Math.round(a/86400)+" d";return s>=0?"in "+v:v+" ago"}
@@ -243,6 +246,7 @@ loaders.models=async()=>{try{models=(await getJSON("/api/models")).models;const 
 fill($("#mp"),h("option",{value:""},"All"),ps.map(x=>h("option",{value:x},x)));fill($("#mc"),h("option",{value:""},"Anything"),cs.map(x=>h("option",{value:x},x)));renderModels()}catch(e){fail($("#mt"),e)}};
 
 addEventListener("hashchange",()=>{const t=location.hash.slice(1);if(t!==current&&loaders[t])show(t,true)});
+loadSession();
 show((location.hash||"#play").slice(1).replace(/[^a-z]/g,"")||"play");
 if(!["play","keys","usage","models"].includes(current))show("play");
 </script>

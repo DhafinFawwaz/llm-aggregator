@@ -20,3 +20,7 @@ Rows marked *backfilled* were written when the journal was created (2026-12-05) 
 | 2026-12-05T04:12Z | T14 | done | pass | [run](runs/2026-12-05/041200Z-T14.md) |
 | 2026-12-05T04:13Z | T15 | done | pass | [run](runs/2026-12-05/041300Z-T15.md) |
 | 2026-12-05T04:20Z | T11 | review | pass | pushed b5a89c4, 4/4 commits verified; two security reviews (T15 and T16/T17 came out of them) |
+| 2026-12-05T04:29Z | T12 | review | pass | deployed to api.llm.dhafinfawwaz.com (compose, Coolify); details in tasks.yaml T12 |
+| 2026-12-05T04:36Z | T18 | done | pass | AGG_CATALOG_URL turns on upstream's replica from agg.Load (no new Seam) |
+| 2026-12-05T04:36Z | T17 | done | pass | AGG_ADMIN_TOKEN for /api/*, /api/session gives the UI the proxy token |
+| 2026-12-05T04:36Z | T19 | review | pass | upload-keys.py + docs/using-the-api.md; the user runs the real upload |

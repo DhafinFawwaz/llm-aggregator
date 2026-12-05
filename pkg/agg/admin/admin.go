@@ -1,8 +1,8 @@
 // Package admin serves the fork's /api/* routes: Keys, Usage, Providers and
 // Models (plan.md 3.3).
 //
-// Auth: with proxy.auth_token set, every route needs "Authorization: Bearer
-// <token>". Without a token, only direct loopback clients are served: the
+// Auth: every route needs "Authorization: Bearer <token>", where the token is
+// AGG_ADMIN_TOKEN when set, else proxy.auth_token. Without either token, only direct loopback clients are served: the
 // upstream image listens on 0.0.0.0 with --allow-no-auth, and a reverse proxy
 // in front would otherwise open key management to anyone. In both modes the
 // API refuses cross-site browser requests and writes without a JSON content
@@ -40,7 +40,11 @@ type Deps struct {
 	Limiter Limiter        // nil: no cooldowns or upstream counts
 	Config  func() *config.Config
 	Catalog func() *catalog.Catalog
-	Token   func() string
+	Token   func() string // the proxy token (/v1 clients hold it)
+	// Admin is an optional separate admin token (AGG_ADMIN_TOKEN): when it
+	// returns non-empty, /api/* takes only it, so a /v1 client cannot manage
+	// Keys. nil or "" means /api/* takes the proxy token.
+	Admin func() string
 	// Client calls Providers to check keys; nil means a 30s-timeout client.
 	Client *http.Client
 }
@@ -61,6 +65,24 @@ func Register(handle func(pattern string, h http.Handler), d Deps) {
 	route("GET /api/usage", a.getUsage)
 	route("GET /api/providers", a.listProviders)
 	route("GET /api/models", a.listModels)
+	route("GET /api/session", a.session)
+}
+
+// adminToken is the token /api/* requires, or "" for loopback-only mode.
+func (a *api) adminToken() string {
+	if a.Admin != nil {
+		if t := a.Admin(); t != "" {
+			return t
+		}
+	}
+	return a.Token()
+}
+
+// session gives the admin page the proxy token its Playground sends to /v1.
+// Only an admin reaches it, and an admin already controls every Key.
+func (a *api) session(w http.ResponseWriter, r *http.Request) {
+	separate := a.Admin != nil && a.Admin() != ""
+	writeJSON(w, http.StatusOK, map[string]any{"proxy_token": a.Token(), "separate_admin_token": separate})
 }
 
 type api struct{ Deps }
@@ -101,14 +123,14 @@ func (a *api) auth(next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusUnsupportedMediaType, "send Content-Type: application/json")
 			return
 		}
-		if token := a.Token(); token != "" {
+		if token := a.adminToken(); token != "" {
 			got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
 				writeError(w, http.StatusUnauthorized, "missing or wrong bearer token")
 				return
 			}
 		} else if !directLoopback(r) {
-			writeError(w, http.StatusForbidden, "admin API is loopback-only while no auth token is set; set PROXY_AUTH_TOKEN")
+			writeError(w, http.StatusForbidden, "admin API is loopback-only while no auth token is set; set PROXY_AUTH_TOKEN or AGG_ADMIN_TOKEN")
 			return
 		} else if !loopbackHost(r.Host) {
 			// A hostname rebound to 127.0.0.1 (DNS rebinding) makes a remote

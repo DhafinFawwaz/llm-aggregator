@@ -65,7 +65,28 @@ func Load(cfg *config.Config) (*App, error) {
 	}
 	a := &App{Keys: ks, Usage: u}
 	a.Reloaded(cfg)
+	catalogReplica(cfg)
 	return a, nil
+}
+
+// catalogReplica turns on upstream's git-sync replica role from the
+// environment, so a deploy without config.yaml still pulls a fresh catalog
+// (T18): AGG_CATALOG_URL is the raw catalog URL (upstream commits a refreshed
+// configs/catalog.json weekly), AGG_CATALOG_PULL_INTERVAL how often (24h).
+// main.go starts the sync after Load, and catalog.Watch hot-reloads what it
+// writes. A git_sync already set in config.yaml wins.
+func catalogReplica(cfg *config.Config) {
+	url := os.Getenv("AGG_CATALOG_URL")
+	if url == "" || cfg.Catalog.GitSync.Enabled {
+		return
+	}
+	interval := os.Getenv("AGG_CATALOG_PULL_INTERVAL")
+	if interval == "" {
+		interval = "24h"
+	}
+	gs := &cfg.Catalog.GitSync
+	gs.Enabled, gs.RemoteURL, gs.PullInterval = true, url, interval
+	log.Printf("llm-aggregator: catalog replica of %s every %s", url, interval)
 }
 
 func usagePath() string { return filepath.Join(DataDir(), "key-usage.json") }
@@ -108,6 +129,7 @@ func (a *App) Attach(srv Server) {
 		Config:  srv.Config,
 		Catalog: srv.Catalog,
 		Token:   srv.AuthToken,
+		Admin:   func() string { return os.Getenv("AGG_ADMIN_TOKEN") },
 	})
 	web.Register(srv.Mount)
 }

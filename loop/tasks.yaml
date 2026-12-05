@@ -137,7 +137,8 @@ tasks:
   - id: T12
     title: 'Deploy on Coolify'
     plan_ref: "3.6 Hosting"
-    status: doing
+    status: review
+    done_note: 'Deployed 2026-12-05 04:27Z: https://api.llm.dhafinfawwaz.com serves the UI (200, CSP), /api and /v1 answer 401 without the token, cross-site POST 403, Let''s Encrypt cert. Image 36.8 MB, ~10 MB RSS idle (local). User checks: token from Coolify, keys added in the UI, a chat works from the deploy host (Gemini location check). Banner text fixed and T17/T18 shipped in the second deploy.'
     depends_on: [T10, T11]
     notes: 'Also schedule free-llm-scan update (bundled catalog goes stale). Before starting, tell the user: they create the Coolify project/app by hand (the Coolify MCP does not work for their setup), then this task continues. Upstream Dockerfile only copies goreleaser-built binaries, so add a multi-stage Dockerfile.agg; mount a volume on /home/nonroot/.free-llm-proxy-router.'
     acceptance: 'A fork Dockerfile (Dockerfile.agg, multi-stage) builds the binary; Coolify app with a persistent volume for data and config, PROXY_AUTH_TOKEN set, HTTPS domain; /health 200 and the UI loads; idle RSS measured and noted (target within ~5 MB of upstream).'
@@ -187,7 +188,8 @@ tasks:
   - id: T17
     title: 'Optional separate admin token for /api/*'
     plan_ref: "3.3 API"
-    status: todo
+    status: done
+    done_at: 2026-12-05
     depends_on: [T15]
     acceptance: 'With AGG_ADMIN_TOKEN set, /api/* requires it and the proxy token alone gets 401; unset, behaviour is unchanged. The UI asks for whichever token /api answers to. Test: both tokens set, the inference token on POST /api/keys returns 401.'
     verify: 'go test ./pkg/agg/admin/ -run AdminToken -v'
@@ -196,9 +198,20 @@ tasks:
   - id: T18
     title: 'Refresh the free-model catalog at runtime on the deploy'
     plan_ref: "3.6 Hosting"
-    status: todo
+    status: done
+    done_at: 2026-12-05
     depends_on: [T12]
     acceptance: 'The deployed proxy picks up upstream''s weekly configs/catalog.json without a redeploy: fork code in pkg/agg fetches the raw GitHub URL on an interval into cfg.Catalog.Path (upstream''s catalog.Watch hot-reloads it), or the git_sync replica mode is enabled without forking config.example.yaml. Test with an httptest server serving a catalog.'
     verify: 'go test ./pkg/agg/... -run Catalog -v'
     notes: 'git_sync replica (remote_url, pull_interval) needs config keys that env vars cannot set (only PROXY_AUTH_TOKEN has an env override). Distroless has no shell, so a Coolify scheduled free-llm-scan run is awkward.'
+
+  - id: T19
+    title: 'Key upload script and usage doc for other projects'
+    plan_ref: "3.6 Hosting"
+    status: review
+    depends_on: [T17]
+    acceptance: 'scripts/upload-keys.py adds the .env provider keys to a running proxy through /api/keys with validation, reading the admin token from $AGG_TOKEN or a hidden prompt, never printing or passing a key on a command line; refuses plain http to a remote host. docs/using-the-api.md tells another project how to call the deploy.'
+    verify: 'python3 scripts/upload-keys.py https://api.llm.dhafinfawwaz.com --dry-run'
+    human_check: true
+    notes: 'Tested locally with a fake key: dry run, refused http, 401 with the proxy token, 422 from Groq with the admin token. The user runs the real upload (Claude never sends real keys).'
 
