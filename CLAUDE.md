@@ -59,7 +59,7 @@ Every stretch of work leaves this harness better:
 - 2026-12-05 coolify: on a compose app the per-service domain lives in the UI field "Domains for <service>" (`https://host:8080`); the API's `domains` only sets the app `fqdn`, which compose ignores, and the MCP drops `docker_compose_domains`. Coolify passes every env var as a Docker build arg by default, so untick "Available at Buildtime" for secrets. The Let's Encrypt cert arrives ~30 s after the first deploy (Traefik's default cert until then, curl exit 60).
 - 2026-12-05 browser: Claude in Chrome's `find` also returns hidden elements; check `el.hidden` with `javascript_tool` before treating a banner as shown.
 - 2026-12-05 local runs: start a test binary from the scratchpad with `configs/` copied beside it (`env -i HOME=…`). From the repo folder it loads the real `./.env` keys.
-- 2026-12-05 push: the user stopped the background secure-review twice. When a push is due, commit, run `scripts/push.sh --dry-run`, and hand the user `! bash scripts/push.sh` instead of starting a review.
+- 2026-12-05 push: the user pushes this repo themselves and asked that the plugin's secure-review never run here. When a push is due: commit, run `scripts/push.sh --dry-run`, then hand the user `! bash scripts/push.sh`.
 - 2026-12-05 github: `gh search repos "<words>"` returned nothing for multi-word queries. Find prior art with web search, then read the candidates with `gh api repos/<o>/<r>` (stars, last push) and `gh api repos/<o>/<r>/readme -H "Accept: application/vnd.github.raw"`.
 
 ### Upstream code (read at 728e524)
