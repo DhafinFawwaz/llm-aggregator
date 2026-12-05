@@ -3,3 +3,11 @@ bin/
 .secrets
 *.secrets
 graphify-out/
+
+# --- llm-aggregator fork additions
+/data/
+.claude/state/
+.claude/settings.local.json
+/loop/logs/
+/loop/STOP
+.DS_Store

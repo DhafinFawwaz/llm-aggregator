@@ -1,0 +1,163 @@
+# Task queue for the loop (loop/README.md; one run = .claude/skills/work-task/SKILL.md).
+# Single source of truth for task status; the design lives in plan.md (see plan_ref).
+# History: loop/journal.md (one row per run) and loop/runs/ (one log per run).
+#
+# status:      todo | doing | review | done | blocked
+# depends_on:  ids that must be `done` first
+# verify:      shell command; exit 0 = acceptance proven. Free-text fields are single-quoted (YAML).
+# human_check: true = after verify passes, the user checks something by hand (status -> review).
+# Run:         `/work-task` (one task), `/loop /work-task` (in session), or `loop/run.sh` (headless). Overview: `loop/status.sh`.
+# Every code task also keeps the fork gate green: gofmt -l . (empty), go vet ./..., go test -race ./...
+
+settings:
+  commit_each_task: false   # true = signed single-author commit per task (CLAUDE.md -> Git and GitHub)
+  push_each_task: false
+
+tasks:
+  # ---------------------------------------------------------------- phase 1: fork set-up
+  - id: T01
+    title: 'Fork working copy with upstream remote'
+    plan_ref: "3.5 Staying in sync"
+    status: done
+    done_at: 2026-12-05
+    depends_on: []
+    acceptance: 'Project dir is a checkout of upstream main (728e524) with remote `upstream`, the local signed single-author git identity, and harness files untracked on top.'
+    verify: 'git remote get-url upstream && test "$(git config user.email)" = dhafin.fawwaz@gmail.com && go build ./...'
+
+  - id: T02
+    title: 'Sync script'
+    plan_ref: "3.5 Staying in sync"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T01]
+    acceptance: 'scripts/sync-upstream.sh fetches, lists incoming commits and the Seams they touch, merges with --no-ff, runs build/vet/test; --dry-run only lists. Tested with a clone 3 commits behind.'
+    verify: 'bash -n scripts/sync-upstream.sh && scripts/sync-upstream.sh --dry-run'
+
+  - id: T03
+    title: 'Baseline: upstream green under the race detector'
+    plan_ref: "4 phase 1"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T01]
+    acceptance: 'go vet and go test -race pass on the untouched upstream code.'
+    verify: 'go vet ./... && go test -race ./...'
+
+  - id: T03b
+    title: 'Live run with one real key'
+    plan_ref: "4 phase 1"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T03]
+    acceptance: 'The proxy runs locally with one key from the user (e.g. GROQ_API_KEY in ./.env, git-ignored) and answers model auto, streaming and non-streaming. Needs the user: no keyless provider ships enabled (LLM7 now needs a token, OVH is disabled).'
+    verify: 'go build -o bin/free-llm-proxy ./cmd/free-llm-proxy'
+    human_check: true
+    notes: '2026-12-05: ran bin/free-llm-proxy -p 18080 with the user''s ./.env (providers ready: openrouter, groq, gemini, huggingface). model auto answered via gemini-3.1-flash-lite-preview, non-streaming (X-Used-Model set) and streaming (usage in the last chunk); /health ok.'
+
+  # ---------------------------------------------------------------- phase 2: seams
+  - id: T04
+    title: 'Seam S1: attempt Observer on FallbackChain'
+    plan_ref: "3.2 Seams"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T03]
+    acceptance: 'pkg/proxy gets an optional Observer interface called once per upstream attempt with provider, model, key slot, key fingerprint (sha256 prefix), status code, latency, usage tokens (when present) and response headers; nil Observer = upstream behaviour unchanged. FORK.md row S1 updated. A test with a fake observer sees 429-then-200 across two key slots.'
+    verify: 'go vet ./... && go test -race ./pkg/proxy/... -run Observer && go test ./...'
+
+  - id: T05
+    title: 'Seam S2: mount extra routes on the server'
+    plan_ref: "3.2 Seams"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T03]
+    acceptance: 'Server.Mount(pattern, handler) registers routes added before Start; existing routes unchanged; the edit to server.go is as small as possible (upstream changes this file often). FORK.md row S2 updated. Test: a mounted handler answers, /health still answers.'
+    verify: 'go vet ./... && go test -race ./pkg/proxy/... -run Mount && go test ./...'
+
+  # ---------------------------------------------------------------- phase 3: keys
+  - id: T06
+    title: 'Keystore and runtime key reload (Seam S3)'
+    plan_ref: "3.2 Keys at runtime"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T04, T05]
+    acceptance: 'pkg/agg/keystore keeps Keys in <data dir>/keys.json (0600, atomic), ids = KeyFingerprint(secret), user order kept, disabled keys left out; Apply feeds enabled keys to upstream via AGG_KEY_* env vars so a deleted key cannot return from .env (S4 dropped); Import seeds from api_key_env vars and never re-adds deleted ids; a store change swaps in a new config via srv.UpdateConfig. main.go wiring (S3) is 7 lines. FORK.md rows updated.'
+    verify: 'go test -race ./pkg/agg/keystore/... && go test ./...'
+
+  - id: T07
+    title: 'Keys admin API'
+    plan_ref: "3.3 HTTP API"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T06]
+    notes: 'Store API to use: keystore.Store Add/Update(Patch)/Move/Delete/Get/Keys, Mask for output; agg.App.Attach already reloads the server on change. Refuse /api/keys when proxy.auth_token is empty and the host is not loopback (upstream Dockerfile runs --host 0.0.0.0 --allow-no-auth). Re-adding a deleted secret works (clears its tombstone).'
+    acceptance: 'GET/POST/PATCH/DELETE /api/keys and POST /api/keys/{id}/test under the upstream auth token; secrets only ever leave masked; POST validates with one /models call. httptest integration test against a mock provider: a key added through the API serves the next /v1/chat/completions without a restart, and a deleted key stops being used.'
+    verify: 'go test -race ./pkg/agg/admin/... && go test ./...'
+
+  # ---------------------------------------------------------------- phase 4: usage
+  - id: T08
+    title: 'Per-key usage and limits'
+    plan_ref: "3.2 Usage per Key"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T04, T06]
+    notes: 'AttemptInfo.KeyFingerprint == keystore Key.ID, so no slot mapping is needed. Streamed responses report 0 tokens to the observer, but providers (gemini seen) send usage in the last SSE chunk; counting it needs a look at how upstream relays the stream, decide in this task.'
+    acceptance: 'pkg/agg/usage records per key id per UTC day: requests, successes, tokens, last error, latest rate-limit headers (reuse pkg/ratelimit parsers where possible); persisted to data/key-usage.json every 5 min and on shutdown; slot -> key id mapping comes from the keystore order.'
+    verify: 'go test -race ./pkg/agg/usage/... && go test ./...'
+
+  - id: T09
+    title: '/api/usage, /api/providers, /api/models'
+    plan_ref: "3.3 HTTP API"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T07, T08]
+    acceptance: '/api/usage returns per-key counters + limits + upstream per-model day counts (Snapshot) + active cooldowns resolved to key ids; /api/providers and /api/models read config and catalog. Integration tests.'
+    verify: 'go test -race ./pkg/agg/admin/... && go test ./...'
+
+  # ---------------------------------------------------------------- phase 5: UI
+  - id: T10
+    title: 'Embedded web UI'
+    plan_ref: "3.4 UI"
+    status: review
+    notes: 'Verify green 2026-12-05 (22.7 KB page). Checked in Chrome against the real keys: Keys, Usage (Groq meters 997/1000 requests, 7900/8000 tokens; 6 stale-catalog models paused), Playground streaming (gpt-oss-20b, first token 562 ms), Models (79 usable). User: run the proxy, open http://127.0.0.1:8080/ and check it reads well in light mode too (only dark mode was screenshotted), and that adding/renaming/reordering/deleting a key feels right.'
+    depends_on: [T09]
+    acceptance: 'pkg/agg/web/index.html (vanilla JS, no build step, < 40 KB) embedded with go:embed and served at /: Playground (streaming, X-Used-Model), Keys, Usage, Models.'
+    verify: 'go build ./... && test "$(wc -c < pkg/agg/web/index.html)" -lt 40960 && go test ./pkg/agg/web/...'
+    human_check: true
+
+  # ---------------------------------------------------------------- phase 6: ship
+  - id: T11
+    title: 'GitHub fork and first signed push'
+    plan_ref: "6 Decisions"
+    status: doing
+    depends_on: [T03b]
+    acceptance: 'With the user''s go-ahead: gh repo fork kaiser-data/free-llm-proxy-router --fork-name llm-aggregator --clone=false, add it as remote origin, commit harness + fork work as single-author signed commits, push main. HEAD verified on GitHub.'
+    verify: 'test "$(gh api repos/DhafinFawwaz/llm-aggregator/commits/HEAD --jq .commit.verification.verified)" = true'
+    human_check: true
+
+  - id: T12
+    title: 'Deploy on Coolify'
+    plan_ref: "3.6 Hosting"
+    status: blocked
+    blocked_reason: 'Waiting for the user to create the Coolify project/app by hand; tell them when T10 and T11 are done, then set back to todo.'
+    depends_on: [T10, T11]
+    notes: 'Also schedule free-llm-scan update (bundled catalog goes stale). Before starting, tell the user: they create the Coolify project/app by hand (the Coolify MCP does not work for their setup), then this task continues. Upstream Dockerfile only copies goreleaser-built binaries, so add a multi-stage Dockerfile.agg; mount a volume on /home/nonroot/.free-llm-proxy-router.'
+    acceptance: 'A fork Dockerfile (Dockerfile.agg, multi-stage) builds the binary; Coolify app with a persistent volume for data and config, PROXY_AUTH_TOKEN set, HTTPS domain; /health 200 and the UI loads; idle RSS measured and noted (target within ~5 MB of upstream).'
+    verify: 'docker build -f Dockerfile.agg -t llm-aggregator .'
+    human_check: true
+
+  - id: T13
+    title: 'Offer Seams S1 and S2 upstream'
+    plan_ref: "3.5 Staying in sync"
+    status: todo
+    depends_on: [T04, T05, T11]
+    acceptance: 'With the user''s go-ahead only: PR branches from upstream/main containing just S1 or S2 + tests (no harness files), opened against kaiser-data/free-llm-proxy-router; FORK.md Upstream PR column links them.'
+    verify: 'grep -E "S1 .*github.com/kaiser-data/free-llm-proxy-router/pull/" FORK.md'
+    human_check: true
+
+  # ---------------------------------------------------------------- discovered
+  - id: T14
+    title: 'Find how upstream pins one Provider''s model'
+    plan_ref: "3.4 UI"
+    status: todo
+    depends_on: [T10]
+    acceptance: 'Read pkg/proxy routing for explicit model ids (both "groq/openai/gpt-oss-20b" and "openai/gpt-oss-20b" were answered by gemini via auto on 2026-12-05). Record the rule in CLAUDE.md Learnings; if the Playground picker offers ids that cannot pin a model, make it offer ones that can (or label it). Test with a mock provider.'
+    verify: 'go test ./pkg/agg/... && go test ./...'

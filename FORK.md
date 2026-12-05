@@ -1,0 +1,21 @@
+# Fork ledger
+
+This is a fork of [kaiser-data/free-llm-proxy-router](https://github.com/kaiser-data/free-llm-proxy-router). Fork code lives in new files (`pkg/agg/`, `scripts/sync-upstream.sh`, docs and harness files). This file lists every **Seam**, meaning every edit to an upstream file, so an upstream merge conflict can be traced to its reason in seconds. Rules: ADR 0007.
+
+Sync with upstream: `scripts/sync-upstream.sh`.
+
+## Fork-owned files inside upstream packages
+
+New files, so merges never conflict on them: `pkg/ratelimit/agg_hooks.go` (+ test: `GlobalTracker.ActiveCooldowns`), `pkg/proxy/agg_hooks.go` (attempt observer incl. stream-usage scanning via the unexported `upstreamStream` fields, `KeyFingerprint`, mount hook, `Server.Config`/`Catalog`/`RateLimiter`/`AuthToken` accessors). They use upstream internals, so an upstream refactor can break their build: that shows up in `go build` right after a sync, `pkg/proxy/agg_hooks_test.go`.
+
+## Seams
+
+| # | Upstream file | What we changed and why | Status | Upstream PR |
+|---|---|---|---|---|
+| S0 | `.gitignore` | Appended a "llm-aggregator fork additions" block (data dir, Claude Code state). | in place | no |
+| S1 | `pkg/proxy/fallback.go` | In `FallbackChain.attempt`, 2 lines around `fc.callOnce(...)`: `started := time.Now()` and `observeAttempt(...)`. The observer lives in the fork file `pkg/proxy/agg_hooks.go` and does nothing when none is installed. | in place (T04) | planned |
+| S2 | `pkg/proxy/server.go` | In `Server.Start`, 1 line after `authMiddleware`: `handler = s.aggHandler(handler)`. Fork routes registered with `Server.Mount` (in `agg_hooks.go`) are served in front of upstream's auth, so the UI shell at `/` can load. Fork handlers check `Server.AuthToken()` themselves; all other paths fall through to upstream unchanged. | in place (T05) | planned |
+| S3 | `cmd/free-llm-proxy/main.go` | 8 lines in `runProxy`, each marked `llm-aggregator Seam S3`: import `pkg/agg`; `aggApp, err := agg.Load(cfg)` (+ error return) after the CLI overrides; `aggApp.Attach(srv)` after `proxy.NewServer`; `aggApp.Reloaded(newCfg)` first in the `config.Watch` callback; `aggApp.SaveState()` at the end of `saveState` (every 5 min and on shutdown). Later tasks hang usage/admin off `agg.App`, not off new lines here. | in place (T06) | no |
+| S4 | `pkg/config/dotenv.go` | Not needed: the keystore writes keys to `AGG_KEY_*` process env vars, which upstream's `lookupEnv` reads before any dotenv file. | dropped (T06) | no |
+
+When adding a Seam: add a row here first, keep the edit as small and behaviour-neutral as possible, and cover it with a test that runs next to upstream's tests.

@@ -1,0 +1,19 @@
+# Loop journal
+
+One row per run, newest last. Format and run-log template: `loop/README.md`.
+
+Rows marked *backfilled* were written when the journal was created (2026-12-05) for tasks done earlier in the same session, before run logs existed. Times come from the proxy's own log lines where there were any (T01–T05 have the date only); their details live in the plan, `FORK.md` and git history.
+
+| End (UTC) | Task | Outcome | Verify | Run log |
+|---|---|---|---|---|
+| 2026-12-05 | T01 | done | pass | *backfilled* |
+| 2026-12-05 | T02 | done | pass | *backfilled* |
+| 2026-12-05 | T03 | done | pass | *backfilled* |
+| 2026-12-05 | T04 | done | pass | *backfilled* |
+| 2026-12-05 | T05 | done | pass | *backfilled* |
+| 2026-12-05T03:27Z | T03b | done | pass | *backfilled*: live run with the user's keys, gemini answered `auto` |
+| 2026-12-05T03:33Z | T06 | done | pass | *backfilled*: keystore + Seam S3, S4 dropped |
+| 2026-12-05T03:43Z | T07 | done | pass | *backfilled*: keys admin API; fixed mounted-route path values |
+| 2026-12-05T03:50Z | T08 | done | pass | *backfilled*: per-key usage incl. stream tokens |
+| 2026-12-05T03:55Z | T09 | done | pass | [run](runs/2026-12-05/035500Z-T09.md) |
+| 2026-12-05T04:03Z | T10 | review | pass | [run](runs/2026-12-05/040300Z-T10.md) |
