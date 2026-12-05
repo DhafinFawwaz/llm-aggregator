@@ -68,7 +68,7 @@ scripts/sync-upstream.sh
 
 ### 3.3 HTTP API (added)
 
-All `/api/*` routes need the upstream auth token (`Authorization: Bearer <proxy.auth_token>`). With no token set they answer only direct loopback clients (no `X-Forwarded-For`/`Forwarded`), because the upstream image listens on 0.0.0.0 with `--allow-no-auth` and a reverse proxy would otherwise expose key management. `/` serves the UI shell without auth. Secrets leave only masked (`gsk_…x9Qk`), and provider error text is redacted before it is returned.
+All `/api/*` routes need the upstream auth token (`Authorization: Bearer <proxy.auth_token>`). With no token set they answer only direct loopback clients (no `X-Forwarded-For`/`Forwarded`), because the upstream image listens on 0.0.0.0 with `--allow-no-auth` and a reverse proxy would otherwise expose key management. In both modes `/api/*` refuses another site's browser requests (an `Origin` that isn't this host, `Sec-Fetch-Site: cross-site`) and writes without `Content-Type: application/json`, which stops CSRF; with no token it also answers only loopback `Host` names, which stops DNS rebinding (T15, from the T11 security review). The UI keeps the token in `sessionStorage`. `/` serves the UI shell without auth. Secrets leave only masked (`gsk_…x9Qk`), and provider error text is redacted before it is returned.
 
 | Method | Path | Notes |
 |---|---|---|

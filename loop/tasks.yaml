@@ -143,6 +143,7 @@ tasks:
     acceptance: 'A fork Dockerfile (Dockerfile.agg, multi-stage) builds the binary; Coolify app with a persistent volume for data and config, PROXY_AUTH_TOKEN set, HTTPS domain; /health 200 and the UI loads; idle RSS measured and noted (target within ~5 MB of upstream).'
     verify: 'docker build -f Dockerfile.agg -t llm-aggregator .'
     human_check: true
+    deploy_note: 'Coolify/Traefik must pass the Host header through unchanged: /api/* refuses writes whose Origin host differs from Host (T15).'
 
   - id: T13
     title: 'Offer Seams S1 and S2 upstream'
@@ -152,12 +153,23 @@ tasks:
     acceptance: 'With the user''s go-ahead only: PR branches from upstream/main containing just S1 or S2 + tests (no harness files), opened against kaiser-data/free-llm-proxy-router; FORK.md Upstream PR column links them.'
     verify: 'grep -E "S1 .*github.com/kaiser-data/free-llm-proxy-router/pull/" FORK.md'
     human_check: true
+    candidate_2: 'Upstream /v1/* with no auth token accepts cross-site text/plain POSTs and rebound Host names (same class as T15); propose an Origin/Host check upstream.'
 
   # ---------------------------------------------------------------- discovered
   - id: T14
     title: 'Find how upstream pins one Provider''s model'
     plan_ref: "3.4 UI"
-    status: todo
+    status: done
+    done_at: 2026-12-05
     depends_on: [T10]
     acceptance: 'Read pkg/proxy routing for explicit model ids (both "groq/openai/gpt-oss-20b" and "openai/gpt-oss-20b" were answered by gemini via auto on 2026-12-05). Record the rule in CLAUDE.md Learnings; if the Playground picker offers ids that cannot pin a model, make it offer ones that can (or label it). Test with a mock provider.'
     verify: 'go test ./pkg/agg/... && go test ./...'
+
+  - id: T15
+    title: 'Harden the admin API against other sites in the browser'
+    plan_ref: "3.3 API"
+    status: done
+    done_at: 2026-12-05
+    depends_on: [T07]
+    acceptance: 'From the T11 security review: a cross-site POST (text/plain, foreign Origin, Sec-Fetch-Site cross-site) and, without a token, a non-loopback Host (DNS rebinding) never reach a handler; writes need application/json; the UI keeps the token in sessionStorage. Tests in admin_test.go and web_test.go.'
+    verify: 'go test ./pkg/agg/admin/ ./pkg/agg/web/ -run "RefusesOtherSites|TokenNotPersisted" -v'

@@ -54,6 +54,7 @@ Every stretch of work leaves this harness better:
 - 2026-12-05 harness: work-task now asks for a browser pass on UI tasks (T10's stale reset wording, raw fetch error and hash navigation were only visible on screen).
 - 2026-12-05 ports: other local services listen on 1808x (18083 answers "Auth Cookie is invalid"). `scripts/smoke.sh` now exits when the proxy fails to bind; pick another port if it does.
 - 2026-12-05 deploy: the user creates the Coolify project/app by hand (the Coolify MCP doesn't work for their setup). Tell them before any deploy step; T12 stays `blocked` until they say it exists.
+- 2026-12-05 push gate: a user-level plugin hook blocks `git push` until its `secure-review` skill stamps the **working tree** (not HEAD). Commit everything, start the review, and edit nothing until it finishes, or the stamp matches neither and the push stays blocked.
 - 2026-12-05 github: `gh search repos "<words>"` returned nothing for multi-word queries. Find prior art with web search, then read the candidates with `gh api repos/<o>/<r>` (stars, last push) and `gh api repos/<o>/<r>/readme -H "Accept: application/vnd.github.raw"`.
 
 ### Upstream code (read at 728e524)
@@ -64,6 +65,7 @@ Every stretch of work leaves this harness better:
 - 2026-12-05 state: upstream hardcodes `~/.free-llm-proxy-router/usage.json` and `reliability.json`; the fork's data dir defaults beside them (`agg/`, `$AGG_DATA_DIR` overrides), so one volume keeps all state. Without `config.yaml` the binary falls back to the bundled `configs/config.example.yaml`.
 - 2026-12-05 docker: upstream's `Dockerfile` only copies goreleaser-built binaries (no build stage) and runs `--host 0.0.0.0 --allow-no-auth`, so the fork needs its own multi-stage Dockerfile, and the deploy needs `PROXY_AUTH_TOKEN` (without it the admin API answers only direct loopback clients).
 - 2026-12-05 catalog: the bundled `configs/catalog.json` goes stale (Groq's `moonshotai/kimi-k2-instruct-0905` 404s), so pick models from a Provider's live `/models` and treat a 404 on a catalog model as "model gone", never as "bad key". With the stale catalog, `auto` wasted 6 Groq calls on 404 models per fresh start (2026-12-05), so the deploy should run `free-llm-scan update` on a schedule (T12).
+- 2026-12-05 routing: a `model` that isn't a strategy goes to `serveDirectModel`, which tries every free catalog entry whose id equals it (a bare id like `openai/gpt-oss-20b` hits several Providers, in catalog order) or whose `provider/model` equals it (pins one Provider). When all of those fail it silently reruns the whole strategy chain, and `X-Used-Model` holds the body's `model` (never the Provider). Pin with `provider/model`, and detect a fallback by comparing the answering model (`TestModelPinning`).
 - 2026-12-05 churn: upstream changed `pkg/proxy/server.go` in its last 3 commits (DNS pre-resolution, #74). Keep Seam S2 there as small as possible; expect conflicts in it on syncs.
 
 ### Providers

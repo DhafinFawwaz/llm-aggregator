@@ -63,3 +63,11 @@ func TestIndex_SelfContainedWithScriptHashCSP(t *testing.T) {
 		t.Error("page uses innerHTML; build DOM nodes so provider text can never inject markup")
 	}
 }
+
+// The proxy token grants Key management and every quota; the page keeps it
+// for the tab session only, so it never outlives the tab on a shared machine.
+func TestIndex_TokenNotPersisted(t *testing.T) {
+	if strings.Contains(string(indexHTML), "localStorage.setItem") {
+		t.Error("page writes to localStorage; keep the token in sessionStorage")
+	}
+}

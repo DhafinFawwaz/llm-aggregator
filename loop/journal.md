@@ -17,3 +17,5 @@ Rows marked *backfilled* were written when the journal was created (2026-12-05) 
 | 2026-12-05T03:50Z | T08 | done | pass | *backfilled*: per-key usage incl. stream tokens |
 | 2026-12-05T03:55Z | T09 | done | pass | [run](runs/2026-12-05/035500Z-T09.md) |
 | 2026-12-05T04:03Z | T10 | review | pass | [run](runs/2026-12-05/040300Z-T10.md) |
+| 2026-12-05T04:12Z | T14 | done | pass | [run](runs/2026-12-05/041200Z-T14.md) |
+| 2026-12-05T04:13Z | T15 | done | pass | [run](runs/2026-12-05/041300Z-T15.md) |

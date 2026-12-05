@@ -4,7 +4,11 @@
 // Auth: with proxy.auth_token set, every route needs "Authorization: Bearer
 // <token>". Without a token, only direct loopback clients are served: the
 // upstream image listens on 0.0.0.0 with --allow-no-auth, and a reverse proxy
-// in front would otherwise open key management to anyone.
+// in front would otherwise open key management to anyone. In both modes the
+// API refuses cross-site browser requests and writes without a JSON content
+// type (CSRF), and without a token it answers only loopback Host names (DNS
+// rebinding). Behind a reverse proxy the Host header must reach the proxy
+// unchanged, or the admin page's own writes look cross-site.
 package admin
 
 import (
@@ -15,8 +19,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -84,6 +90,17 @@ type Check struct {
 
 func (a *api) auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Another web page in the user's browser must not drive this API:
+		// a cross-site form or fetch (CSRF) is refused here, and requiring
+		// JSON makes every write a CORS preflight, which is never answered.
+		if crossSite(r) {
+			writeError(w, http.StatusForbidden, "cross-site request refused")
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !isJSON(r) {
+			writeError(w, http.StatusUnsupportedMediaType, "send Content-Type: application/json")
+			return
+		}
 		if token := a.Token(); token != "" {
 			got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
@@ -93,9 +110,44 @@ func (a *api) auth(next http.HandlerFunc) http.HandlerFunc {
 		} else if !directLoopback(r) {
 			writeError(w, http.StatusForbidden, "admin API is loopback-only while no auth token is set; set PROXY_AUTH_TOKEN")
 			return
+		} else if !loopbackHost(r.Host) {
+			// A hostname rebound to 127.0.0.1 (DNS rebinding) makes a remote
+			// page same-origin; only a loopback name or address is ours.
+			writeError(w, http.StatusForbidden, "admin API answers only Host localhost, 127.0.0.1 or [::1] while no auth token is set")
+			return
 		}
 		next(w, r)
 	}
+}
+
+// crossSite reports a request a browser sent on behalf of another site.
+func crossSite(r *http.Request) bool {
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return false // not from a browser page, or a same-origin GET
+	}
+	u, err := url.Parse(origin)
+	return err != nil || u.Host != r.Host
+}
+
+func isJSON(r *http.Request) bool {
+	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && mt == "application/json"
+}
+
+func loopbackHost(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = strings.Trim(hostport, "[]")
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func directLoopback(r *http.Request) bool {

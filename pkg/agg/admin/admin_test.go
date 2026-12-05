@@ -120,6 +120,10 @@ func (e *env) doFrom(t *testing.T, remote, token, method, path, body string) (in
 	t.Helper()
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.RemoteAddr = remote
+	r.Host = "127.0.0.1:18080" // as a browser on this machine sends it
+	if method != "GET" {
+		r.Header.Set("Content-Type", "application/json")
+	}
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -160,6 +164,73 @@ func TestAuth(t *testing.T) {
 	}
 	if code, _, _ := open.doFrom(t, "10.0.0.7:1", "", "GET", "/api/keys", ""); code != 403 {
 		t.Errorf("no token configured, remote client (e.g. behind a reverse proxy): %d, want 403", code)
+	}
+}
+
+// TestAuth_RefusesOtherSites covers a web page in the user's browser calling
+// the admin API: a cross-site "simple" POST (CSRF) and a hostname rebound to
+// 127.0.0.1 (DNS rebinding) must not reach a handler.
+func TestAuth_RefusesOtherSites(t *testing.T) {
+	send := func(e *env, method, host string, hdr map[string]string, body string) int {
+		t.Helper()
+		r := httptest.NewRequest(method, "/api/keys", strings.NewReader(body))
+		r.RemoteAddr, r.Host = "127.0.0.1:1", host
+		if e.token != "" {
+			r.Header.Set("Authorization", "Bearer "+e.token)
+		}
+		for k, v := range hdr {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		e.h.ServeHTTP(w, r)
+		return w.Code
+	}
+	const add = `{"provider":"testprov","secret":"sk_attacker_0123456789","validate":false}`
+	const local = "127.0.0.1:18080"
+	json := map[string]string{"Content-Type": "application/json"}
+
+	for _, token := range []string{"", "tok"} {
+		e := newEnv(t, token)
+		before := len(e.keys.Keys())
+		cases := []struct {
+			name   string
+			method string
+			host   string
+			hdr    map[string]string
+			want   int
+		}{
+			{"cross-site text/plain POST (CSRF)", "POST", local, map[string]string{"Content-Type": "text/plain", "Origin": "https://evil.example"}, 403},
+			{"POST without a JSON content type", "POST", local, map[string]string{"Content-Type": "text/plain"}, 415},
+			{"Origin of another site", "POST", local, map[string]string{"Content-Type": "application/json", "Origin": "https://evil.example"}, 403},
+			{"Sec-Fetch-Site cross-site", "POST", local, map[string]string{"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"}, 403},
+		}
+		if token == "" {
+			cases = append(cases, struct {
+				name   string
+				method string
+				host   string
+				hdr    map[string]string
+				want   int
+			}{"rebound hostname (DNS rebinding)", "GET", "evil.example:18080", nil, 403})
+		}
+		for _, c := range cases {
+			if code := send(e, c.method, c.host, c.hdr, add); code != c.want {
+				t.Errorf("token %q, %s: %d, want %d", token, c.name, code, c.want)
+			}
+		}
+		if n := len(e.keys.Keys()); n != before {
+			t.Errorf("token %q: refused requests changed the store (%d -> %d keys)", token, before, n)
+		}
+
+		same := map[string]string{"Content-Type": "application/json", "Origin": "http://" + local, "Sec-Fetch-Site": "same-origin"}
+		if code := send(e, "POST", local, same, add); code != http.StatusCreated {
+			t.Errorf("token %q, the admin page itself: %d, want 201", token, code)
+		}
+		for _, host := range []string{"localhost:18080", "[::1]:18080", "127.0.0.1"} {
+			if code := send(e, "GET", host, json, ""); code != 200 {
+				t.Errorf("token %q, GET with Host %s: %d, want 200", token, host, code)
+			}
+		}
 	}
 }
 
