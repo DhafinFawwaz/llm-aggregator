@@ -254,6 +254,7 @@ func (s *Server) AuthToken() string {
 // Called from Server.Start (Seam S2).
 func (s *Server) aggHandler(upstream http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = withExcludeHeader(r)
 		if m, ok := mounts.Load(s); ok {
 			mux := m.(*http.ServeMux)
 			// Handler only finds the match; ServeHTTP also sets r.PathValue.

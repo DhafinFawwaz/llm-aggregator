@@ -353,6 +353,9 @@ func cooldownKey(providerID, modelID string, slot, numKeys int) string {
 // A 429 cools down only the key slot that hit it, so the same model is tried
 // again right away on the next free key slot.
 func (fc *FallbackChain) attempt(ctx context.Context, providerID, modelID string, body map[string]any, estTokens int) attemptResult {
+	if providerExcluded(ctx, providerID) { // llm-aggregator Seam S5
+		return attemptResult{outcome: outSkipProvider}
+	}
 	providerCfg := fc.findProvider(providerID)
 	if providerCfg == nil {
 		return attemptResult{outcome: outSkipProvider}

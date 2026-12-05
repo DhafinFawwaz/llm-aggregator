@@ -40,6 +40,18 @@ Streaming (`stream: true`) works; add `stream_options: {include_usage: true}` fo
 - `provider/model` (for example `groq/openai/gpt-oss-20b`): tried first at that Provider. If it fails, the proxy silently answers with `auto`, so check `response.model` if the exact model matters. A bare model id tries every Provider that serves it.
 - `GET /v1/models` lists every id the proxy accepts. The Playground in the web UI shows which models your Keys can reach.
 
+## Keeping prompts away from a Provider
+
+Send `X-Exclude-Providers` with Provider IDs, comma separated (case ignored), and that request never reaches them, on `auto`, a strategy or a `provider/model` id:
+
+```bash
+curl https://api.llm.dhafinfawwaz.com/v1/chat/completions -H "Authorization: Bearer $LLM_PROXY_TOKEN" \
+  -H "X-Exclude-Providers: gemini" -H "Content-Type: application/json" \
+  -d '{"model":"auto","messages":[{"role":"user","content":"Hello"}]}'
+```
+
+Use it for private data: Gemini's free tier may use prompts for training. A skipped Provider costs no attempt. If only excluded Providers could answer, you get `503`. One limit: a cached answer (non-streaming, no tools, temperature 0 or unset) may have come from any Provider; send `temperature` above 0 or tools to avoid the cache. OpenRouter's free models include Google-hosted ones; exclude `openrouter` too if that matters.
+
 ## Errors to handle
 
 - `503` with `X-Proxy-Exhausted: true` and `Retry-After`: every free option is cooling down or out of quota. OpenAI SDKs retry this on their own; give them `max_retries` of 2 or more.
