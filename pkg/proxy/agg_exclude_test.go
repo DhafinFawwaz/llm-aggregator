@@ -113,3 +113,61 @@ func TestExclude_HeaderOnChatRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyProviders_AllowlistSkipsEveryOtherProvider(t *testing.T) {
+	var alphaHits, betaHits atomic.Int32
+	alpha, beta := countingUpstream(&alphaHits), countingUpstream(&betaHits)
+	defer alpha.Close()
+	defer beta.Close()
+
+	fc := twoProviderChain(alpha.URL, beta.URL)
+	fc.Stream = false
+	ctx := WithOnlyProviders(context.Background(), []string{"Beta"})
+	if _, err := fc.Execute(ctx, hiReq()); err != nil {
+		t.Fatal(err)
+	}
+	if alphaHits.Load() != 0 || betaHits.Load() != 1 {
+		t.Fatalf("alpha hit %d, beta hit %d; want 0 and 1", alphaHits.Load(), betaHits.Load())
+	}
+}
+
+// A provider must pass both lists: allowed and not excluded.
+func TestOnlyProviders_CombinesWithExclusion(t *testing.T) {
+	ctx := WithOnlyProviders(context.Background(), []string{"alpha", "beta"})
+	ctx = WithExcludedProviders(ctx, []string{"beta"})
+	for id, want := range map[string]bool{"alpha": false, "beta": true, "gamma": true} {
+		if got := providerExcluded(ctx, id); got != want {
+			t.Errorf("providerExcluded(%q) = %v, want %v", id, got, want)
+		}
+	}
+	if providerExcluded(context.Background(), "alpha") {
+		t.Error("no lists: nothing is skipped")
+	}
+}
+
+func TestOnlyProviders_HeaderThroughFrontHandler(t *testing.T) {
+	var hits atomic.Int32
+	upstream := countingUpstream(&hits)
+	defer upstream.Close()
+
+	s := newTestServer(upstream.URL, 0) // one provider, id "gemini"
+	proxy := httptest.NewServer(s.aggHandler(http.HandlerFunc(s.handleChatCompletions)))
+	defer proxy.Close()
+
+	for only, wantHits := range map[string]int32{"groq,cerebras": 0, "gemini": 1} {
+		hits.Store(0)
+		req, _ := http.NewRequest(http.MethodPost, proxy.URL,
+			strings.NewReader(`{"model":"auto","messages":[{"role":"user","content":"hi"}]}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(OnlyProvidersHeader, only)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if hits.Load() != wantHits {
+			t.Fatalf("only %q: upstream hit %d times, want %d", only, hits.Load(), wantHits)
+		}
+	}
+}

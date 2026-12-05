@@ -50,7 +50,7 @@ curl https://api.llm.dhafinfawwaz.com/v1/chat/completions -H "Authorization: Bea
   -d '{"model":"auto","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
-Use it for private data: Gemini's free tier may use prompts for training. A skipped Provider costs no attempt. If only excluded Providers could answer, you get `503`. One limit: a cached answer (non-streaming, no tools, temperature 0 or unset) may have come from any Provider; send `temperature` above 0 or tools to avoid the cache. OpenRouter's free models include Google-hosted ones; exclude `openrouter` too if that matters.
+Use it for private data: Gemini's free tier may use prompts for training. For stricter privacy name the only Providers you trust instead, so a Provider added to the proxy later never sees your prompts: `X-Only-Providers: groq,cerebras`. Both headers may be sent; a Provider must be allowed and not excluded. A skipped Provider costs no attempt. If only excluded Providers could answer, you get `503`. One limit: a cached answer (non-streaming, no tools, temperature 0 or unset) may have come from any Provider; send `temperature` above 0 or tools to avoid the cache. OpenRouter's free models include Google-hosted ones; exclude `openrouter` too if that matters.
 
 ## Errors to handle
 
