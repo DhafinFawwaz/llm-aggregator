@@ -26,3 +26,4 @@ Rows marked *backfilled* were written when the journal was created (2026-12-05) 
 | 2026-12-05T04:36Z | T19 | review | pass | upload-keys.py + docs/using-the-api.md; the user runs the real upload |
 | 2026-12-05T04:41Z | T12 | review | pass | redeployed c4be440: 4 Providers ready, catalog replica pulled and hot-reloaded, admin token generated (runtime only), / 200, /v1 + /api 401, cross-site 403 |
 | 2026-12-05T04:46Z | T20 | done | pass | OpenRouter free requests left per Key from /api/v1/key (live: 47 of 50) |
+| 2026-12-05T04:51Z | T10 T11 T16 T19 | done | pass | user waived light mode and Playground checks; push and upload scripts proven in use |

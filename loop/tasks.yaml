@@ -116,7 +116,9 @@ tasks:
   - id: T10
     title: 'Embedded web UI'
     plan_ref: "3.4 UI"
-    status: review
+    status: done
+    done_at: 2026-12-05
+    closed_note: 'User 2026-12-05: light mode does not matter and the Playground is optional, so the remaining checks are waived. Verify green.'
     notes: 'Verify green 2026-12-05 (22.7 KB page). Checked in Chrome against the real keys: Keys, Usage (Groq meters 997/1000 requests, 7900/8000 tokens; 6 stale-catalog models paused), Playground streaming (gpt-oss-20b, first token 562 ms), Models (79 usable). User: run the proxy, open http://127.0.0.1:8080/ and check it reads well in light mode too (only dark mode was screenshotted), and that adding/renaming/reordering/deleting a key feels right.'
     depends_on: [T09]
     acceptance: 'pkg/agg/web/index.html (vanilla JS, no build step, < 40 KB) embedded with go:embed and served at /: Playground (streaming, X-Used-Model), Keys, Usage, Models.'
@@ -127,7 +129,9 @@ tasks:
   - id: T11
     title: 'GitHub fork and first signed push'
     plan_ref: "6 Decisions"
-    status: review
+    status: done
+    done_at: 2026-12-05
+    closed_note: 'Repo in use: the user pushed 4 times with scripts/push.sh; HEAD verified (verify exit 0).'
     notes: 'Pushed 2026-12-05: main = b5a89c4 on the public fork, all 4 commits verified (verify exit 0). Check on github.com/DhafinFawwaz/llm-aggregator that the repo looks right (README is still upstream''s; no .env, keys or data).'
     depends_on: [T03b]
     acceptance: 'With the user''s go-ahead: gh repo fork kaiser-data/free-llm-proxy-router --fork-name llm-aggregator --clone=false, add it as remote origin, commit harness + fork work as single-author signed commits, push main. HEAD verified on GitHub.'
@@ -179,7 +183,9 @@ tasks:
   - id: T16
     title: 'Push script with identity, signature and privacy checks'
     plan_ref: "6 Decisions"
-    status: review
+    status: done
+    done_at: 2026-12-05
+    closed_note: 'The user pushed with it 4 times on 2026-12-05; --dry-run exit 0 with nothing to push.'
     depends_on: [T11]
     acceptance: 'scripts/push.sh checks identity and signing, a clean tree, that every unpushed commit is signed by the right address, and scans changed files for .env values, key patterns, home paths and a local denylist (.git/push-denylist, never committed); then pushes and waits for GitHub to report HEAD verified. --dry-run stops before the push.'
     verify: 'bash scripts/push.sh --dry-run'
@@ -209,7 +215,9 @@ tasks:
   - id: T19
     title: 'Key upload script and usage doc for other projects'
     plan_ref: "3.6 Hosting"
-    status: review
+    status: done
+    done_at: 2026-12-05
+    closed_note: 'The user ran the real upload; 4 Providers ready on the deploy. Dry run exit 0.'
     depends_on: [T17]
     acceptance: 'scripts/upload-keys.py adds the .env provider keys to a running proxy through /api/keys with validation, reading the admin token from $AGG_TOKEN or a hidden prompt, never printing or passing a key on a command line; refuses plain http to a remote host. docs/using-the-api.md tells another project how to call the deploy.'
     verify: 'python3 scripts/upload-keys.py https://api.llm.dhafinfawwaz.com --dry-run'
