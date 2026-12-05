@@ -48,7 +48,7 @@ Run the `retro` skill.
 
 ## 6. Log
 
-Write the run log `loop/runs/<YYYY-MM-DD>/<HHMMSS>Z-<id>.md` from the template in `loop/README.md`, and append its row to `loop/journal.md`. Also for a run that ends `blocked` or is cut short: the log is how the next run (or the user) learns what happened.
+Write the run log `loop/runs/<YYYY-MM-DD>/<HHMMSS>Z-<id>.md` from the template in `loop/README.md`, and append its row to `loop/journal.md`. Take the row's time from `date -u +%Y-%m-%dT%H:%MZ` in the same command that writes the row (a remembered or guessed time was wrong twice). Also for a run that ends `blocked` or is cut short: the log is how the next run (or the user) learns what happened.
 
 Done when: the run log names every file changed, the verify command with its exit code and output tail, each decision and where each lesson was routed; and the journal's last row links to it.
 
