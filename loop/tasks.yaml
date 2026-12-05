@@ -213,5 +213,6 @@ tasks:
     acceptance: 'scripts/upload-keys.py adds the .env provider keys to a running proxy through /api/keys with validation, reading the admin token from $AGG_TOKEN or a hidden prompt, never printing or passing a key on a command line; refuses plain http to a remote host. docs/using-the-api.md tells another project how to call the deploy.'
     verify: 'python3 scripts/upload-keys.py https://api.llm.dhafinfawwaz.com --dry-run'
     human_check: true
+    run_note: 'User ran it against the deploy 2026-12-05 04:37Z: 4 Providers ready after the redeploy (openrouter, groq, gemini, huggingface).'
     notes: 'Tested locally with a fake key: dry run, refused http, 401 with the proxy token, 422 from Groq with the admin token. The user runs the real upload (Claude never sends real keys).'
 
