@@ -1,6 +1,6 @@
 # Upstream PR drafts (T13)
 
-Drafts for kaiser-data/free-llm-proxy-router. **Nothing here is opened**: each needs the user's go-ahead (CLAUDE.md → Git and GitHub). Each PR branch starts from `upstream/main`, carries only its change and tests (no `pkg/agg`, no harness files), and its commits are signed as usual. When one merges, its Seam row in `FORK.md` gets the link and the fork drops its copy on the next sync.
+Drafts for kaiser-data/free-llm-proxy-router. **Not opened: the user declined on 2026-12-05** (kept for later). Each needs the user's go-ahead (CLAUDE.md → Git and GitHub). Each PR branch starts from `upstream/main`, carries only its change and tests (no `pkg/agg`, no harness files), and its commits are signed as usual. When one merges, its Seam row in `FORK.md` gets the link and the fork drops its copy on the next sync.
 
 ---
 

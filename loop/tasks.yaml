@@ -153,7 +153,9 @@ tasks:
   - id: T13
     title: 'Offer Seams S1 and S2 upstream'
     plan_ref: "3.5 Staying in sync"
-    status: todo
+    status: done
+    done_at: 2026-12-05
+    closed_note: 'Not opened: the user declined upstream PRs (2026-12-05). Drafts stay in docs/upstream-prs.md; the Seams stay local and sync-upstream.sh handles conflicts.'
     depends_on: [T04, T05, T11]
     acceptance: 'With the user''s go-ahead only: PR branches from upstream/main containing just S1 or S2 + tests (no harness files), opened against kaiser-data/free-llm-proxy-router; FORK.md Upstream PR column links them.'
     verify: 'grep -E "S1 .*github.com/kaiser-data/free-llm-proxy-router/pull/" FORK.md'
