@@ -127,7 +127,8 @@ tasks:
   - id: T11
     title: 'GitHub fork and first signed push'
     plan_ref: "6 Decisions"
-    status: doing
+    status: review
+    notes: 'Pushed 2026-12-05: main = b5a89c4 on the public fork, all 4 commits verified (verify exit 0). Check on github.com/DhafinFawwaz/llm-aggregator that the repo looks right (README is still upstream''s; no .env, keys or data).'
     depends_on: [T03b]
     acceptance: 'With the user''s go-ahead: gh repo fork kaiser-data/free-llm-proxy-router --fork-name llm-aggregator --clone=false, add it as remote origin, commit harness + fork work as single-author signed commits, push main. HEAD verified on GitHub.'
     verify: 'test "$(gh api repos/DhafinFawwaz/llm-aggregator/commits/HEAD --jq .commit.verification.verified)" = true'
@@ -136,8 +137,7 @@ tasks:
   - id: T12
     title: 'Deploy on Coolify'
     plan_ref: "3.6 Hosting"
-    status: blocked
-    blocked_reason: 'Waiting for the user to create the Coolify project/app by hand; tell them when T10 and T11 are done, then set back to todo.'
+    status: doing
     depends_on: [T10, T11]
     notes: 'Also schedule free-llm-scan update (bundled catalog goes stale). Before starting, tell the user: they create the Coolify project/app by hand (the Coolify MCP does not work for their setup), then this task continues. Upstream Dockerfile only copies goreleaser-built binaries, so add a multi-stage Dockerfile.agg; mount a volume on /home/nonroot/.free-llm-proxy-router.'
     acceptance: 'A fork Dockerfile (Dockerfile.agg, multi-stage) builds the binary; Coolify app with a persistent volume for data and config, PROXY_AUTH_TOKEN set, HTTPS domain; /health 200 and the UI loads; idle RSS measured and noted (target within ~5 MB of upstream).'
@@ -173,3 +173,32 @@ tasks:
     depends_on: [T07]
     acceptance: 'From the T11 security review: a cross-site POST (text/plain, foreign Origin, Sec-Fetch-Site cross-site) and, without a token, a non-loopback Host (DNS rebinding) never reach a handler; writes need application/json; the UI keeps the token in sessionStorage. Tests in admin_test.go and web_test.go.'
     verify: 'go test ./pkg/agg/admin/ ./pkg/agg/web/ -run "RefusesOtherSites|TokenNotPersisted" -v'
+
+  - id: T16
+    title: 'Push script with identity, signature and privacy checks'
+    plan_ref: "6 Decisions"
+    status: review
+    depends_on: [T11]
+    acceptance: 'scripts/push.sh checks identity and signing, a clean tree, that every unpushed commit is signed by the right address, and scans changed files for .env values, key patterns, home paths and a local denylist (.git/push-denylist, never committed); then pushes and waits for GitHub to report HEAD verified. --dry-run stops before the push.'
+    verify: 'bash scripts/push.sh --dry-run'
+    human_check: true
+    notes: 'Written, not run yet (user asked to make it first). Scans the added lines of every pushed commit, not just HEAD (security review GEN-SECRET-01). Untested: try it on a scratch repo with a key committed then removed; --dry-run must exit 1.'
+
+  - id: T17
+    title: 'Optional separate admin token for /api/*'
+    plan_ref: "3.3 API"
+    status: todo
+    depends_on: [T15]
+    acceptance: 'With AGG_ADMIN_TOKEN set, /api/* requires it and the proxy token alone gets 401; unset, behaviour is unchanged. The UI asks for whichever token /api answers to. Test: both tokens set, the inference token on POST /api/keys returns 401.'
+    verify: 'go test ./pkg/agg/admin/ -run AdminToken -v'
+    notes: 'From the second security review (informational): every /v1 client holding the proxy token can also manage Keys; matters once the deploy (T12) shares the token with IDE agents.'
+
+  - id: T18
+    title: 'Refresh the free-model catalog at runtime on the deploy'
+    plan_ref: "3.6 Hosting"
+    status: todo
+    depends_on: [T12]
+    acceptance: 'The deployed proxy picks up upstream''s weekly configs/catalog.json without a redeploy: fork code in pkg/agg fetches the raw GitHub URL on an interval into cfg.Catalog.Path (upstream''s catalog.Watch hot-reloads it), or the git_sync replica mode is enabled without forking config.example.yaml. Test with an httptest server serving a catalog.'
+    verify: 'go test ./pkg/agg/... -run Catalog -v'
+    notes: 'git_sync replica (remote_url, pull_interval) needs config keys that env vars cannot set (only PROXY_AUTH_TOKEN has an env override). Distroless has no shell, so a Coolify scheduled free-llm-scan run is awkward.'
+

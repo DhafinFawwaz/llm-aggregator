@@ -19,3 +19,4 @@ Rows marked *backfilled* were written when the journal was created (2026-12-05) 
 | 2026-12-05T04:03Z | T10 | review | pass | [run](runs/2026-12-05/040300Z-T10.md) |
 | 2026-12-05T04:12Z | T14 | done | pass | [run](runs/2026-12-05/041200Z-T14.md) |
 | 2026-12-05T04:13Z | T15 | done | pass | [run](runs/2026-12-05/041300Z-T15.md) |
+| 2026-12-05T04:20Z | T11 | review | pass | pushed b5a89c4, 4/4 commits verified; two security reviews (T15 and T16/T17 came out of them) |

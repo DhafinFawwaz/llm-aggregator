@@ -4,6 +4,10 @@ This is a fork of [kaiser-data/free-llm-proxy-router](https://github.com/kaiser-
 
 Sync with upstream: `scripts/sync-upstream.sh`.
 
+## Fork-owned deploy files
+
+`Dockerfile.agg` (multi-stage build; upstream's `Dockerfile` stays for goreleaser), `docker-compose.yaml` (Coolify app, T12) and `.dockerignore`. Upstream has none of these names, so syncs never conflict on them; if upstream adds a compose file, keep ours under its name.
+
 ## Fork-owned files inside upstream packages
 
 New files, so merges never conflict on them: `pkg/ratelimit/agg_hooks.go` (+ test: `GlobalTracker.ActiveCooldowns`), `pkg/proxy/agg_hooks.go` (attempt observer incl. stream-usage scanning via the unexported `upstreamStream` fields, `KeyFingerprint`, mount hook, `Server.Config`/`Catalog`/`RateLimiter`/`AuthToken` accessors). They use upstream internals, so an upstream refactor can break their build: that shows up in `go build` right after a sync, `pkg/proxy/agg_hooks_test.go`.

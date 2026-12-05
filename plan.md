@@ -99,7 +99,7 @@ One `index.html` (vanilla JS, no build step, < 40 KB) embedded with `go:embed`. 
 
 ### 3.6 Hosting
 
-Upstream's `Dockerfile` does not compile: goreleaser builds the binaries and the Dockerfile only copies them into distroless. So the fork adds its own multi-stage `Dockerfile.agg` (golang build stage, same distroless runtime). Deploy on the user's Coolify/VM with a volume on `/home/nonroot/.free-llm-proxy-router` (upstream state + the keystore) and the config dir, `PROXY_AUTH_TOKEN` set, and Coolify providing HTTPS.
+Upstream's `Dockerfile` does not compile: goreleaser builds the binaries and the Dockerfile only copies them into distroless. So the fork adds its own multi-stage `Dockerfile.agg` (golang build stage, same distroless runtime). Deploy on the user's Coolify/VM from `docker-compose.yaml` (compose build pack): a named volume on `/home/nonroot/.free-llm-proxy-router` (upstream state + the keystore; the image creates it owned by nonroot), `PROXY_AUTH_TOKEN` from Coolify's generated `SERVICE_PASSWORD_64_PROXYTOKEN` (the image drops `--allow-no-auth`, so it refuses to start without one), domain `https://api.llm.dhafinfawwaz.com:8080`, Coolify providing HTTPS. Measured locally: 36.8 MB image, ~10 MB RSS idle. The catalog is the one bundled at build time until T18 refreshes it at runtime.
 
 ## 4. Build phases
 

@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+.secrets
+*.secrets
+bin/
+data/
+.claude/
+loop/
+.DS_Store

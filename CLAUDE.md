@@ -36,7 +36,7 @@ Every stretch of work leaves this harness better:
 - Use `gh` (account `DhafinFawwaz`). The user said "glab", but glab is the GitLab CLI (logged in to a different, work account) and can't push to GitHub.
 - Single author, verified: the repo-local identity is already set (`user.email dhafin.fawwaz@gmail.com`, SSH signing with `~/.ssh/github_signing.pub`, `commit.gpgsign true`). Check with `git config user.email` before committing; the global identity is the work address.
 - Commit messages carry no `Co-Authored-By` trailer and no "Generated with" line. `.claude/settings.json` sets `attribution` to empty for this reason.
-- After a push, check `gh api repos/DhafinFawwaz/llm-aggregator/commits/HEAD --jq .commit.verification.verified` → `true`.
+- Push with `scripts/push.sh` (`--dry-run` to check only): it checks identity, signatures and secrets, scans for personal terms listed in `.git/push-denylist` (local, never committed), pushes, and confirms GitHub shows HEAD verified.
 - Commit or push only when the user asks, or when `loop/tasks.yaml` `settings.commit_each_task` / `push_each_task` is `true`. Opening PRs upstream always needs the user's go-ahead.
 
 ## Learnings
@@ -53,7 +53,7 @@ Every stretch of work leaves this harness better:
 - 2026-12-05 python: `python3 -I` hides user site-packages (PyYAML lives there). Keep `-I` for untrusted inputs; run the repo's own scripts on trusted files without it.
 - 2026-12-05 harness: work-task now asks for a browser pass on UI tasks (T10's stale reset wording, raw fetch error and hash navigation were only visible on screen).
 - 2026-12-05 ports: other local services listen on 1808x (18083 answers "Auth Cookie is invalid"). `scripts/smoke.sh` now exits when the proxy fails to bind; pick another port if it does.
-- 2026-12-05 deploy: the user creates the Coolify project/app by hand (the Coolify MCP doesn't work for their setup). Tell them before any deploy step; T12 stays `blocked` until they say it exists.
+- 2026-12-05 deploy: the user creates Coolify apps by hand (creating through the Coolify MCP failed for their setup), but the MCP reads and updates the app fine (app `l4kkwgc0oso444ggs04ocgos`, compose build pack, `/docker-compose.yaml` on `main`, domain `api.llm.dhafinfawwaz.com`). Never put a token or key into Coolify yourself: the proxy token comes from Coolify's generated `SERVICE_PASSWORD_64_PROXYTOKEN`, and the user adds provider keys in the UI.
 - 2026-12-05 push gate: a user-level plugin hook blocks `git push` until its `secure-review` skill stamps the **working tree** (not HEAD). Commit everything, start the review, and edit nothing until it finishes, or the stamp matches neither and the push stays blocked.
 - 2026-12-05 github: `gh search repos "<words>"` returned nothing for multi-word queries. Find prior art with web search, then read the candidates with `gh api repos/<o>/<r>` (stars, last push) and `gh api repos/<o>/<r>/readme -H "Accept: application/vnd.github.raw"`.
 

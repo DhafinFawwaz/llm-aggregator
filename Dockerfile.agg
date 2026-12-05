@@ -1,0 +1,27 @@
+# llm-aggregator image (plan.md 3.6). Upstream's Dockerfile only copies
+# goreleaser-built binaries; this one compiles, so Coolify can build from git.
+FROM golang:1.27-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/free-llm-proxy ./cmd/free-llm-proxy \
+ && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/free-llm-scan ./cmd/free-llm-scan \
+ && mkdir -p /out/state
+
+FROM gcr.io/distroless/static:nonroot
+WORKDIR /app
+# Binaries and configs/ share a directory: config.FindDataFile looks in
+# <exe dir>/configs for the bundled config.example.yaml and catalog.json.
+COPY --from=build /out/free-llm-proxy /out/free-llm-scan /app/
+COPY configs /app/configs
+# All state (upstream's usage/reliability, the fork's keys.json and
+# key-usage.json under agg/) lives here; mount a volume on it. Created owned
+# by nonroot so a fresh named volume inherits a writable directory.
+COPY --from=build --chown=65532:65532 /out/state /home/nonroot/.free-llm-proxy-router
+USER nonroot:nonroot
+EXPOSE 8080
+# Listens on all interfaces inside the container. No --allow-no-auth: the
+# proxy refuses to start on 0.0.0.0 without PROXY_AUTH_TOKEN, and the admin
+# API would refuse every request coming through a reverse proxy anyway.
+ENTRYPOINT ["/app/free-llm-proxy", "--host", "0.0.0.0", "--port", "8080"]

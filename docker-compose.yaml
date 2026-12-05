@@ -1,0 +1,32 @@
+# llm-aggregator on Coolify (or plain `docker compose up`).
+#
+# Coolify: set the service's domain to https://<your domain>:8080 (the :8080
+# tells Traefik which container port to route to; it is not public).
+# PROXY_AUTH_TOKEN comes from SERVICE_PASSWORD_64_PROXYTOKEN, which Coolify
+# generates and shows under Environment Variables; elsewhere, set that
+# variable yourself (the proxy refuses to start without a token).
+# Provider keys are optional here: add them in the web UI (Keys tab) instead,
+# where they are stored in the volume. Env keys set below are imported into
+# the keystore on the first start only.
+#
+# Traefik must pass the Host header through unchanged (its default): the admin
+# API refuses writes whose Origin differs from Host.
+services:
+  llm-aggregator:
+    build:
+      context: .
+      dockerfile: Dockerfile.agg
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      - PROXY_AUTH_TOKEN=${SERVICE_PASSWORD_64_PROXYTOKEN}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - HF_API_KEY=${HF_API_KEY:-}
+    volumes:
+      - llm-aggregator-state:/home/nonroot/.free-llm-proxy-router
+
+volumes:
+  llm-aggregator-state:
