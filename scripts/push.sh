@@ -73,9 +73,9 @@ if os.path.exists(p):
     deny = [t.strip().lower() for t in open(p) if t.strip() and not t.startswith("#")]
 
 keys = re.compile(r"gsk_[A-Za-z0-9]{20,}|sk-or-v1-[a-f0-9]{20,}|sk-[A-Za-z0-9]{32,}|hf_[A-Za-z0-9]{20,}"
-                  r"|AIza[0-9A-Za-z_\-]{30,}|AQ\.[A-Za-z0-9_\-]{20,}|ghp_[A-Za-z0-9]{30,}|github_pat_"
+                  r"|AIza[0-9A-Za-z_\-]{30,}|AQ\.[A-Za-z0-9_\-]{20,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}"
                   r"|-----BEGIN [A-Z ]*PRIVATE KEY")
-home = re.compile(r"/Users/[A-Za-z0-9._-]+|/home/[A-Za-z0-9._-]+")
+home = re.compile(r"/Users/(?!Shared\b)[A-Za-z0-9._-]+|/home/(?!nonroot\b)[A-Za-z0-9._-]+")  # nonroot: the distroless container user
 # Upstream data full of ids that look like keys: only the .env-value check runs there.
 data_files = {"configs/catalog.json", "FREE_MODELS.md"}
 
