@@ -37,7 +37,7 @@ Streaming (`stream: true`) works; add `stream_options: {include_usage: true}` fo
 
 - `auto`: the proxy ranks free models and falls back across Providers and Keys on 429s, outages and bad keys. Start here.
 - A strategy, when the task has a shape: `coding`, `tool-calling` (requests with `tools`), `long_context` or `context-fit` (long prompts), `speed`, `reliable`, `performance`, `economical`, `balanced`, `small`, `tiny`, `volume`, `parallel`, `similar`, `adaptive` (what `auto` uses).
-- `provider/model` (for example `groq/openai/gpt-oss-20b`): tried first at that Provider. If it fails, the proxy silently answers with `auto`, so check `response.model` if the exact model matters. A bare model id tries every Provider that serves it.
+- `provider/model` (for example `groq/openai/gpt-oss-20b`): tried first at that Provider. If it fails, the proxy silently answers with `auto`, so check `response.model` if the exact model matters, or send `X-Model-Fallback: none` to get a `503` with `Retry-After` instead of another model's answer (every Provider serving that model is still tried). A bare model id tries every Provider that serves it.
 - `GET /v1/models` lists every id the proxy accepts. The Playground in the web UI shows which models your Keys can reach.
 
 ## Keeping prompts away from a Provider
@@ -56,6 +56,7 @@ Use it for private data: Gemini's free tier may use prompts for training. For st
 
 - `503` with `X-Proxy-Exhausted: true` and `Retry-After`: every free option is cooling down or out of quota. OpenAI SDKs retry this on their own; give them `max_retries` of 2 or more.
 - `400 invalid_request_error`: no model can take the request (too long, needs tools no free model has).
+- `503 model_unavailable` with `Retry-After`: the request sent `X-Model-Fallback: none` and its model is cooling down or failing.
 - `404 model_not_found`: the `provider/model` id is not in the free catalog.
 - `401`: wrong or missing proxy token.
 

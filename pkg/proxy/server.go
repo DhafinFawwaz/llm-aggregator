@@ -485,6 +485,10 @@ func (s *Server) serveDirectModel(w http.ResponseWriter, r *http.Request, conf *
 		return
 	}
 	// Model found but all direct attempts failed — fall back to strategy chain.
+	if noModelFallback(r) { // llm-aggregator Seam S6
+		s.writeModelUnavailable(w, req.Model)
+		return
+	}
 	log.Printf("direct route: all providers failed for %q — falling back to strategy chain", req.Model)
 	req.Model = ""
 	raw["model"] = ""
